@@ -14,6 +14,19 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-05 (late) - "Unreal Tournament stutters once in a while" on `.124` was the agent WATCHDOG, not a driver: a batch loop started six processes every 90 s (fleet tooling - no driver lane)
+- **Measure stutter, not averages.** An fps average barely moves for 2-5 s of 15-23 ms hitches every 90 s. `retro-agent/scripts/benchmarks/hitchprobe.py <ip>` runs a CPU-bound spinner hidden at NORMAL priority, as a game's loop is, and groups the gaps into bursts. The burst INTERVAL identifies the culprit: here it was ~95 s.
+- **Numbers on `.124`, 200 s each:**
+  - batch watchdog running: 47 gaps over 4 ms (17 over 10 ms), max 22.8 ms;
+  - no watchdog at all: 1 gap of 4.8 ms;
+  - native watchdog installed: **0 gaps over 4 ms**.
+- **Why the batch loop cost that much.** Every 90 s, `agentwd.cmd` started ping, tasklist (which wakes WMI), find, netstat, find and findstr, plus a `cmd.exe` per `for /f`. That is process creation on a single core.
+- **The fix.** `retro-agent/agent/tools/agentwd.exe` 2.1 (`agentwd.c`, with its decisions in `agent/shared/agentwd.h`) asks the same two questions in-process: a Toolhelp snapshot, and GetTcpTable loaded at run time. Installed on `.124` (retro-agent `effd5b00`). After a reboot, explorer started it from the Run key, and its first look found the agent serving.
+- **XP `Process32Next` returns FALSE in two cases:** at the end of the list, and when mapping the snapshot section fails, which can happen before the agent's entry. Only `ERROR_NO_MORE_FILES` means the walk saw everything. A walk that does not list the process asking is not a listing either.
+- **IDLE priority does not keep a thread off the CPU.** While a CPU-bound game runs, XP's balance-set manager runs a thread that has been starved for about 4 s at priority 15 for a quantum. A look takes well under 1 ms, so it does not show at hitchprobe's 4 ms threshold; a heavier periodic task would.
+- **CPU time cannot show a sub-millisecond periodic task on XP.** Process times are charged by sampling at the 15.6 ms tick: the watchdog's `UserModeTime` stayed at one tick for 190 s while it was looking. Use `OtherOperationCount` (GetTcpTable is an IOCTL) or `PageFaults` (each snapshot maps a new section) to prove it ran.
+- **Still open for UT on `.124`:** chip count was already verified as 4. The UTbench A/B of `CacheSizeMegs` 4 vs 32 has not run yet.
+
 ### 2026-12-05 (evening) - vcr-kmd D3D on `.124`: G01+G03 proven on silicon (SS2 after Quake II draws full textures), and a DirectX 5 game's filter arrives as RENDER states the HAL never read (clean-room lane)
 - Diag\D3DSafe=3 (bit 0 stale command FIFO guard, bit 1 D3D-owned 3D baseline) on vcrmp a89cd341 / vcrdd e8fb8d88. With it, **System Shock 2 run straight after a Quake II session draws full textures**. The old driver drew lightmaps only until `vcrctl reset-engine`. Quake II is unchanged at 99.6 fps, and SS2 throughput matches the 21.8 fps reference.
 - **Jedi Knight (IDirect3DDevice2) drew point-sampled:** the game sets its filter with `D3DRENDERSTATE_TEXTUREMAG/MIN` (17/18), and the DP2 runtime hands those to the driver unchanged. Our HAL took filters only from `D3DTSS_MAG/MINFILTER`, so every combine logged textureMode `..09`. `include/vcr_legacyrs.h` now maps TEXTUREMAG/MIN and TEXTUREADDRESS/U/V onto stage 0 in `set_rs`, giving textureMode `..0f` and bilinear frames at the same 22 fps. TEXTUREMAPBLEND is deliberately left unmapped until an A/B shows it is needed. Tests: `tests/native/test_vcr_kmd_legacyrs.c` and `tests/python/test_vcr_kmd_legacyrs.py`. Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/lan_20261205/d3dsafe/`.
