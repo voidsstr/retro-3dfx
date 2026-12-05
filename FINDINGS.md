@@ -14,6 +14,11 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-05 (evening) - vcr-kmd D3D on `.124`: G01+G03 proven on silicon (SS2 after Quake II draws full textures), and a DirectX 5 game's filter arrives as RENDER states the HAL never read (clean-room lane)
+- Diag\D3DSafe=3 (bit 0 stale command FIFO guard, bit 1 D3D-owned 3D baseline) on vcrmp a89cd341 / vcrdd e8fb8d88. With it, **System Shock 2 run straight after a Quake II session draws full textures**. The old driver drew lightmaps only until `vcrctl reset-engine`. Quake II is unchanged at 99.6 fps, and SS2 throughput matches the 21.8 fps reference.
+- **Jedi Knight (IDirect3DDevice2) drew point-sampled:** the game sets its filter with `D3DRENDERSTATE_TEXTUREMAG/MIN` (17/18), and the DP2 runtime hands those to the driver unchanged. Our HAL took filters only from `D3DTSS_MAG/MINFILTER`, so every combine logged textureMode `..09`. `include/vcr_legacyrs.h` now maps TEXTUREMAG/MIN and TEXTUREADDRESS/U/V onto stage 0 in `set_rs`, giving textureMode `..0f` and bilinear frames at the same 22 fps. TEXTUREMAPBLEND is deliberately left unmapped until an A/B shows it is needed. Tests: `tests/native/test_vcr_kmd_legacyrs.c` and `tests/python/test_vcr_kmd_legacyrs.py`. Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/lan_20261205/d3dsafe/`.
+- **`deploy_box.py install` sets Diag LogLevel 3**, and SS2 at level 3 wraps the 16k-entry ring within one run, which loses the context-create timestamp the fps calculation needs. Put it back to 2 after a deploy.
+
 ### 2026-12-05 (later) - `.243` restarts stalled on a leftover DOS box; safe-reboot now closes them and checks the box came back
 
 After a benchmark batch `safe-reboot.py .243` got `OK`, but the box never went down: the agent kept answering, and the operator found a command window still open on screen. On Win9x every LAUNCH child gets its own console. A run that was killed can leave that console behind, and Win98 will not shut down past a running DOS VM. Its "terminate it now?" dialog defaults to **No**, so an unattended restart waits forever. **Fix (retro-agent `0113b95c`):**
