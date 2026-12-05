@@ -14,6 +14,18 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-05 - Voodoo 2 lane on `.243` (P54C 166, Win98): our open Glide 2 runs - gcc had hoisted the MMIO status read out of the idle loop
+
+Clean-room lane (retro-agent `voodoo-cleanroom/voodoo2/`, fork `voidsstr/retro3dfx-glide` branch `voodoo2` `83ca6d9`). Tests: `retro-agent/tests/python/test_voodoo2_glide_fixes.py`.
+
+- **3dfx's cvg init code is only correct under a compiler that never caches memory.** `GET(s)`/`SET` were plain lvalues and the gcc `P6FENCE` was a non-volatile `asm` with no `"memory"` clobber, so gcc -O2 read `status` ONCE before `sst1InitIdleFBINoNOP`'s `while(1)` and spun on the copy: every `grSstQueryBoards` hung in `sst1InitDacDetect`. Found with a flushed-per-line trace (`FX_V2_TRACE`), confirmed in the disassembly. Fix: volatile MMIO + `asm volatile(... "memory")`, and the loop bounded.
+- **A P5 has no MTRRs and 3dfx's guard is commented out** (`gpci.c`: `/* && family >= 6 */`). `sst1InitCaching` now asks CPUID.1:EDX bit 12.
+- **fxgasm run on a 64-bit host writes 64-bit offsets** (`reg_ptr` 0x08, fog count 0x80): generate them with the target compiler (`fxgasm_cross.sh`, FXGASM_CROSS=1). mingw's `pow` and `__mingw_sformat` carry CMOV/FCOMI - #UD on a P5; `build-v2.sh` audits the DLL for them.
+- Quake II timedemo 640x480: ours 25.2/23.6 fps vs stock 3.02.02 24.0/23.4. CPU-bound - 800x600 is free.
+- **Quake II reads `s_khz` when DirectSound opens, before any cfg** - only an early `+set` changes it. 11 kHz 8-bit was the crackle; 22 kHz 16-bit costs 2-3% on the P166, now in the staged launchers.
+- **Quake II hangs on exit after a timedemo** (stock and ours, Glide never gets a close); every forced kill degrades the box (fps 25 -> 16.6, then DirectSound init hangs). Reboot between batches. A reboot after such a run left `.243` off the LAN (Win98 stuck shutting down; no WoL on its 3C509) - needs a hand.
+- Video filter threshold default 0x080408 sits ON one RGB565 dither step; ours uses 3dfx's own 0x180c18. Not yet judged by eye (no analog capture).
+
 ### 2026-12-04 (late night) - vcr-kmd on `.124`: the HAL's fill cases on OUR h5 Glide - one pixel a clock flat is the same chip, and Glide at ONE pixel a clock still holds Z/texture/texture+Z at 0.94/0.94/0.85 where our HAL falls to 0.36/0.45/0.24; and `FX_GLIDE_SWAPINTERVAL=1` in a box's environment turns every Glide fill row into refresh/k (clean-room lane)
 
 Clean-room lane (retro-agent `voodoo-cleanroom/vcr-kmd`; glidelab `fill --tex/--zt/--point/--no2ppc`, landed with the swap pin below). Evidence: `vcr-kmd/evidence/ss2_1204/INDEX.md` ("The same cases on Glide"), rows `glidefill_1204.jsonl`. 1280x1024x16@85, one chip, 166.806 MHz, 8 layers, 120 frames.
