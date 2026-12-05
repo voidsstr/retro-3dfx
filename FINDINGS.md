@@ -14,6 +14,14 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-04 (late night) - vcr-kmd on `.124`: the HAL's fill cases on OUR h5 Glide - one pixel a clock flat is the same chip, and Glide at ONE pixel a clock still holds Z/texture/texture+Z at 0.94/0.94/0.85 where our HAL falls to 0.36/0.45/0.24; and `FX_GLIDE_SWAPINTERVAL=1` in a box's environment turns every Glide fill row into refresh/k (clean-room lane)
+
+Clean-room lane (retro-agent `voodoo-cleanroom/vcr-kmd`; glidelab `fill --tex/--zt/--point/--no2ppc`, landed with the swap pin below). Evidence: `vcr-kmd/evidence/ss2_1204/INDEX.md` ("The same cases on Glide"), rows `glidefill_1204.jsonl`. 1280x1024x16@85, one chip, 166.806 MHz, 8 layers, 120 frames.
+
+- **2PPC is not the gap for System Shock 2's kind of pixel.** Glide 1PPC / our HAL: flat 0.999 / 0.955, Z 0.941 / 0.360, one texture 0.938 / 0.452, texture + Z 0.851 / 0.236 (**3.6x**), two textures 0.841 / 0.400 (Glide runs multi-texture at 1PPC anyway). 2PPC adds 5 % to texture + Z (0.891). The HAL behaves like ~1 memory access a clock (blend 2 streams 0.47, Z 3 0.36, texture + Z 4 0.24); Glide does not. The remaining known difference is the buffer layout (tiled vs our linear) - inferred until the tiled-target lab A/B runs on the HAL itself.
+- **A Glide fill number whose fps is refresh/k for a whole k is a retrace count.** `.124` carries `FX_GLIDE_SWAPINTERVAL=1` in its machine and user environment (the stability campaign's vsync for the games), and h5 Glide lets any value >= 0 override every `grBufferSwap`'s own interval (`gpci.c:1868` reads it once in grGlideInit, `gglide.c:2749` applies it), so `grBufferSwap(0)` waited for the retrace: the first ten rows read 28.35 / 21.26 / 14.17 / 12.15 / 9.45 fps = 85/3, /4, /6, /7, /9. glidelab now pins `-1` (Glide's own "honour the app") in every run and reports what the box held as `inherited_swapinterval`. Any other Glide benchmark on a box with that variable set is capped the same way.
+- `glidelab_run.py`'s default `--glide` (`C:\Games\Quake2Complete\glide3x.dll`) is no longer on `.124` (moved aside as `glide3x_38a891e8.bak`); our h5 build is system32's - pass `--glide C:\WINDOWS\system32\glide3x.dll`.
+
 ### 2026-12-04 (night) - disc-mount launchers: VOLID is the label `vol` PRINTS (Joliet when the image has one), and `:finddisc` must match the WHOLE label - SoF's `SOF` took SoF II's `sofii_1` disc (fleet tooling, no driver lane)
 
 retro-agent `provisioning/discmount/` + `scripts/validate-staged-library.py`. Tests: `tests/python/test_disc_label_whole_match.py`. Narrative: `docs/lan-multiplayer-status.md` ("Two traps found the same day").
