@@ -14,6 +14,42 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-04 (evening) - vcr-kmd D3D on `.124`: System Shock 2's artifacts are G03, its slowness is FILL on one chip, and our HAL's LINEAR render targets pay about one memory access a clock (clean-room lane)
+
+Clean-room lane (retro-agent `voodoo-cleanroom/vcr-kmd`, vcrdd 95678704). Evidence and tables: `vcr-kmd/evidence/ss2_1204/INDEX.md`, raw fill RESULTs `fill_1204.jsonl`.
+
+- **The user's SS2 artifacts are G03, proven A/B/A in SS2 itself.** Clean after boot (matches the `.133` GeForce4 reference frame); after ONE clean Quake II timedemo (MesaFX over our h5 Glide, PASS 82 fps) every textured surface is black and only lightmaps draw (80.7 % of pixels differ); `vcrctl reset-engine` with nothing running, same launch: clean again. The user had played SS2 right after three Quake II sessions and a Carmageddon II Glide session. Fix: G03's D3D-owned register baseline (`Diag\D3DSafe` bit 1), in progress on top of G01.
+- **SS2 is GPU-fill-bound on one chip - the clock A/B.** Same scripted 60 s tram ride at 1280x1024x16, only the master core clock changed live (`vcrctl clock set`, nothing running): 166.806 MHz 12.71 fps, 149.744 MHz 11.33 fps - fps x0.891 for clock x0.898. Frame time = 1.7 ms + 59 ns per screen pixel = **~9.8 GPU clocks per screen pixel**. This contradicts G51's "D3D is transport-bound, SLI buys nothing today" for this title.
+- **Our HAL pays for every memory stream; Glide does not** (`d3dprobe perf --fill`, new, 1280x1024x16, one chip): untextured **0.955** px/clk, + alpha blend **0.468**, + Z **0.360**, one texture **0.452**, two **0.400**, texture + Z **0.236**. Our own h5 Glide on the same chip and kernel: **1.98 flat, 1.89 blended** - blending costs Glide 4 %, our HAL 51 %.
+- **The difference to test: Glide's colour and aux buffers are TILED** (`gsst.c:2957`, `strideInTiles | SST_BUFFER_MEMORY_TILED`; the linear form is `#ifdef HAL_CSIM` only), **ours are LINEAR** (`include/vcr_3dseq.h:72-74`, from the linear DirectDraw heap). SPEC (`avenger_spec.doc` L6052): *"Tiled memory is suited for 3D performance, where localized access is needed"*; L6435 *"Tiled, interleaved bank memory organization for optimal performance"*. Tile = 128 B x 32 rows = 4 KB. The second known gap is 2PPC (G50): the HAL's untextured 0.955 is the one-pixel ceiling. A tiled-target lab switch is the next A/B (inferred until measured).
+- **Retail SS2 (Dark engine 1.0, SafeDisc v1, lgd3d DX6) is 16 bpp only.** `cam.cfg`'s `game_screen_size` is honoured above the menu's 1024x768 (1280x1024x16 ran); `game_screen_depth 32` in both cam.cfg and shock.cfg falls back to 640x480x16, and the game rewrites cam.cfg on exit. 32-bit colour means NewDark, whose D3D9 display already runs on this HAL (Thief II NewDark 1.26, 1280x960x32).
+- **Measuring tip:** a GDI `SCREENSHOT` of a DirectDraw page-flipping title reads the fixed GDI primary, which is the back buffer half the time - Dark draws far to near, so a frame can lack exactly the HUD and objects. Judge from several frames.
+
+### 2026-12-04 - vcr-kmd on `.124`: an ordinary quit leaves Glide's command FIFO on when the engine drops its window first; a CLEAN close still leaves 3D state that breaks D3D - an engine reset cures both, a mode set cures neither (clean-room lane)
+
+Clean-room lane (retro-agent `voodoo-cleanroom/vcr-kmd`, stack vcrmp fda1b8c9 / vcrdd 95678704 / h5 glide3x 07c96fd9 / ICD 0.1.84). Evidence and the full write-up: `vcr-kmd/evidence/stability_1204/g01_e0_lost_context_close.md` (stability campaign, `scripts/benchmarks/v56k_stability.py`).
+
+- **The CLOSE ORDER decides whether the FIFO is left on, and a plain quit can do it.**
+  - Left on (cmdFifo0 baseSize 0x1fe, status 0x1f, after the game's own quit): ioquake3 (SDL2) 4/4 and UT99 (Epic's OpenGLDrv) 2/2.
+  - Closed clean: Quake II 0/3, CS 1.6 0/3, SoF2 MP 0/1.
+  - Mechanism: an engine that tears down its window or fullscreen state BEFORE `wglDeleteContext` gets its Glide session marked lost by Glide's XP alt-tab hook (`_XPAltTabProc`: `WM_DISPLAYCHANGE`, `WM_ACTIVATEAPP(FALSE)`). vcr-kmd does not implement HWCEXT 0x17, so the hook's dummy word is the only "lost" there is; that is also the `hwcext 17` WRN in every GL session. `grSstWinClose` then takes the lost branch: `hwcResetVideo` does DirectDraw work only and never writes `cmdFifo0.baseSize`.
+  - Ring signature of such a close: `SLI/AA off: display reset` under the open session, then the desktop mode, `DirectDraw exclusive 0`, and views released at exit. There is NO Glide SLI disable, `VGA_RESTORE` or `HWCRLSEXCLUSIVE`.
+  - UT99's own log shows the order: "Windows client shut down" comes before "Rendering shut down".
+- **Two more triggers, both measured, both reachable by a player.**
+  - A popup that takes the foreground: WinQuake's "Confirm Exit" MessageBox, raised by WM_CLOSE (GLQuake, the 12-04 timedemo step; a person closing GLQuake's window gets the same box).
+  - **The game's own mode set before its quit box (WON Half-Life).** `quit prompt` (F10, the stock bind in every WON mod's config.cfg) makes HL set 800x600x16 then 640x480x16 for its Win32 "Are you sure you want to quit?" box while Glide still owns the board. Answering OK closes down the lost branch, and the FIFO is left on. HL sets the same two modes at EVERY exit; through the console's `quit` it sets them after `HWCRLSEXCLUSIVE`, and the close is clean (TFC, 12-04, g01_e0 section 2b).
+- **An IDLE orphaned FIFO survives a mode set.**
+  - On such a FIFO (status 0x1f, idle), a fullscreen d3dprobe with its own mode set passed 9 of 40 checks. After `vcrctl reset-engine`, it passed 40 of 40.
+  - 11-12's `modeseq` recovery worked only because that FIFO was BUSY (0xa1f), and `voodoo_program` resets a busy engine. Today's was idle (0x1f), so the mode set left it alone.
+- **G03 is real on silicon: after a CLEAN close (FIFO off), D3D is still broken.**
+  - Windowed d3dprobe (42 checks): after Quake II and after SoF2 only 10 passed. Every primitive drew in the wrong colour: flat and gouraud triangles came back a constant 7f7f7f grey, textured ones black, blends left the background untouched. That fits a colour/alpha combine left in an extended-combine setting the HAL never rewrites, G03 design item 1. This is inferred: combineMode is write-only, so a register dump can neither convict nor acquit it. After CS 1.6, 26 passed and only the textured checks failed.
+  - A fullscreen probe, with its own mode set, still read the CS residue (24 of 40 passed). `vcrctl reset-engine` then cured it: 40 of 40 fullscreen, 42 of 42 windowed.
+  - After GLQuake and after SoF the residue had a third shape: flat and gouraud 080603, textured 000000 (10/32 windowed). `vcrctl reset-engine` cured both (42/0).
+  - After WON TFC (a clean console-quit close, FIFO off) a fourth: no triangle reached the frame buffer at all. Every failing pixel read its own subtest's clear colour - 000000 under the flat, gouraud, textured, modulate, bigtex and two-TMU quads, 0000ff under the blend, ztest, present and fog quads - while every clear check passed, so the fast fills still worked (10/42 windowed). `vcrctl reset-engine` cured it (42/0).
+  - So on today's build, Direct3D after every OpenGL title measured so far is broken until an engine reset: G01 when the FIFO is left on, G03 when it is not. G01's guard resets only when the FIFO is on, so it does not cover G03.
+- **A process can leave the process list before it leaves the board.** RtCW's `WolfMP.exe` released its 14 Glide views in its own context 6.6 s after PROCLIST stopped listing it. A guard must judge ownership from the miniport's mapping table.
+- **ioquake3's SDL opens the board at 320x200x16 for its 10x10 WGL probe window.** That makes three CRT mode sets per launch, two of them 46 ms apart. An ICD change could serve the probe without opening the board (not made).
+
 ### 2026-11-12 - vcr-kmd D3D on `.124`: a killed Glide client's command FIFO eats every D3D triangle; the D3D8 runtime promises X8R8G8B8 + D16
 
 Clean-room lane (retro-agent `voodoo-cleanroom/vcr-kmd`). Evidence: `vcr-kmd/evidence/d3dplan_1112/onbox/`; plan: `vcr-kmd/docs/d3d-plan.md`.
