@@ -14,6 +14,17 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-04 (night) - disc-mount launchers: VOLID is the label `vol` PRINTS (Joliet when the image has one), and `:finddisc` must match the WHOLE label - SoF's `SOF` took SoF II's `sofii_1` disc (fleet tooling, no driver lane)
+
+retro-agent `provisioning/discmount/` + `scripts/validate-staged-library.py`. Tests: `tests/python/test_disc_label_whole_match.py`. Narrative: `docs/lan-multiplayer-status.md` ("Two traps found the same day").
+
+- **`vol` prints the JOLIET label when the image has one, not the PVD's.** XP's CDFS uses the first type-2 descriptor whose escape (bytes 88-90) is `%/@`, `%/C` or `%/E`; its label is UCS-2BE at bytes 40-71, trailing NULs and spaces stripped. The scan runs from sector 16 and STOPS at the terminator or at the first descriptor whose version is not 1 (both loops in the published CDFS source, `fsctrl.c` - read from the source, not measured on XP), so an ISO 9660:1999 EVD (type 2, version 2), which genisoimage `-iso-level 4` writes ahead of the Joliet SVD, hides the Joliet label and the PVD's shows; no library image has one. A blank Joliet label prints "has no label." - there is no fallback to the PVD. With no Joliet descriptor the PVD label shows. Max Payne's image: PVD `MAX_PAYNE`, Joliet `Max Payne`; `vol` in the XP build VM printed "Volume in drive D is Max Payne".
+- **Max Payne's VOLID flipped twice, and a validator overrode a measurement to do it.** 2026-08-30: the `.124` hardware test found `MAX_PAYNE` never matching and corrected it to `Max Payne` (written down in the title's own `README-FLEET.txt`). 2026-08-31: the validator's PVD-only check called that wrong and it was reverted (commits `2500785f`, `ede394d2`; the 08-31 entry "A LAUNCHER'S VOLID CAN SILENTLY NEVER MATCH" below has the direction backwards). 2026-11-11: the readiness review flagged it. 2026-12-04: re-confirmed in the VM and restored in the library. From 08-31 only the MARKER fallback has found the disc - and on each box it still does until the 12-04 library fix reaches it (next `GAMESYNC RESET` + `START`). **A check that contradicts a hardware measurement recorded in the title's tree is a reason to re-measure, not to "fix" the launcher.**
+- **The substring test accepted another title's disc.** `vol %%D: | find /i "%VOLID%"` passes any label CONTAINING VOLID: SoF's `SOF` passed on SoF II's `sofii_1` (reproduced on XP). Launchers never unmount, so a parked SoF II disc would make SoF's launcher skip its own mount and start against the wrong disc. The `:finddisc` half was reproduced in the XP build VM (old test: `DISCDRV=D` with `sofii_1` mounted; new test: none); the CD-check failure after it is deduced and was never run on a box. Now `findstr /i /l /e /c:" %VOLID%"` - the whole label, anchored at the end of `vol`'s line after a space. Measured on XP with Max Payne mounted: `Payne`, `Max Payne`, `max payne`, `is Max Payne` found the drive; `MAX_PAYNE`, `ayne`, `Max`, `x Payne` did not. **So a VOLID that is the tail of a longer label after a space still passes** (`Payne` vs `Max Payne`); the validator's collision check models exactly that.
+- **The validator now** reads the shown label (`iso_volume_label()`, 2048/2352/2448-byte sectors), FAILs a VOLID that its launcher's label test can never pass on its own disc (a tail after a space, like `Payne` for `Max Payne`, still passes; the collision check catches one that also passes on another disc), a blank label, an image path that climbs out of the title, and any launcher whose label test accepts another title's disc (identical copies of one disc excepted; its message names a remedy only after checking that it would refuse that disc); it WARNs on a launcher still running the substring test, or one whose test it cannot model. `scripts/fleet/mdf2iso.py --probe` prints both labels and names the one `vol` shows.
+- **Shipped to the LIBRARY only.** All 20 generated launchers were regenerated (`make-mount-launcher.py --all`) and published 2026-12-04, each read back through `/mnt`; Jedi Academy's VOLID is now `JEDIACAD_1`, its whole label. `_deploy_generation.txt` was NOT bumped (`.124` is mid-campaign and a GAMESYNC would overwrite the user's SS2 `cam.cfg`), so a box gets them at its next `GAMESYNC RESET` + `START`; until then a box holding both SoF titles can still take a parked SoF II disc. `StarCraft\BroodWar\Play Brood War.bat` is a hand copy with no spec and still runs the substring test (validator WARN; a spec needs a hardware test).
+- **Ship-order trap:** a checkout older than this change still reads only the PVD and will call Max Payne's `Max Payne` wrong. Do not "fix" it, and do not re-ship launchers from an older template.
+
 ### 2026-12-04 (evening) - vcr-kmd D3D on `.124`: System Shock 2's artifacts are G03, its slowness is FILL on one chip, and our HAL's LINEAR render targets pay about one memory access a clock (clean-room lane)
 
 Clean-room lane (retro-agent `voodoo-cleanroom/vcr-kmd`, vcrdd 95678704). Evidence and tables: `vcr-kmd/evidence/ss2_1204/INDEX.md`, raw fill RESULTs `fill_1204.jsonl`.
@@ -5739,6 +5750,18 @@ Dangerous, Shogo and Aliens vs Predator carry no wrapper at all** - plain
 
 ## SOLDIER OF FORTUNE 1: THE DISC IS NOT THE GATE (refuted 2026-08-31)
 
+> **SUPERSEDED 2026-11-12 - the disc IS the gate, but only once `FFC11.DLL` is
+> staged.** SoF's CD check (`CDTOKEN`, `SoF.exe` 0x2006bcb0) first opens
+> `FFC11.DLL` beside the exe (a disguised data file from the retail disc's
+> `SETUP\`, 120,012 B, md5 `1b14f9765f52381d84ace85a49304461`); absent, the
+> token is 0 and every level load fails, disc or not - which is why the mount
+> below changed nothing. With it, the token needs the mounted retail image WITH
+> its audio track (MCI cdaudio), so `sof.cue` + `sof.bin`, never an `.iso`.
+> Staged 2026-11-12 with three mount launchers; all 8 boxes then played one
+> deathmatch. The leads below are wrong as well: the message is a client drop
+> reason (`NEED`), not one of the "Won error messages". Specs:
+> retro-agent `provisioning/discmount/specs/SoldierOfFortune-*.json`.
+
 The staged tree asserted that "a disc image labelled SOF, mounted, is what
 satisfies it" - read out of the binary, never tested. Tested now on two boxes
 with two different mounters:
@@ -5779,6 +5802,16 @@ Two mechanics worth keeping:
   match where clicking "Join Game" did nothing.
 
 ## A LAUNCHER'S VOLID CAN SILENTLY NEVER MATCH (2026-08-31)
+
+> **WRONG - superseded 2026-12-04 (see the top entry of that date).** The
+> direction is backwards: `Max Payne` WAS the label Windows shows - the image's
+> Joliet descriptor - and a `.124` hardware test had already set it on
+> 2026-08-30. This entry's PVD-only check reverted it to `MAX_PAYNE`, the value
+> that never matched, and from then on only MARKER has found the disc - and it
+> still does on each box until the 12-04 library fix reaches it. VOLID is
+> `Max Payne` again in the library, and the validator now reads the label `vol` prints
+> (`iso_volume_label()`), matching the WHOLE label. The "check whether the
+> measurement is what is broken" lesson below applied to this entry itself.
 
 Max Payne shipped `set "VOLID=Max Payne"` against an image whose real ISO9660
 label is `MAX_PAYNE`. `:finddisc` does `vol %%D: | find /i "%VOLID%"` - a
@@ -6382,7 +6415,10 @@ until you try it.**
      the JOINER just sat on "Loading" forever. **Always screenshot the host
      before diagnosing the client** — the joiner looked like the broken one and
      nothing on it said otherwise. The retail disc's ISO9660 label is literally
-     `SOF`.
+     `SOF`. **[Superseded: single player was never fine without a disc - no
+     level loads at all until `FFC11.DLL` is staged and the retail image is
+     mounted (fixed in the library 2026-11-12; see "SOLDIER OF FORTUNE 1: THE
+     DISC IS NOT THE GATE" and its note).]**
 
    Both are fixable with a labelled disc image + the fleet's mount launcher,
    and neither was landed, because on 2026-08-31 **exactly one fleet box
