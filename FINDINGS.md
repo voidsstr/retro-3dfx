@@ -14,6 +14,15 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-05 (later) - `.243` restarts stalled on a leftover DOS box; safe-reboot now closes them and checks the box came back
+
+After a benchmark batch `safe-reboot.py .243` got `OK`, but the box never went down: the agent kept answering, and the operator found a command window still open on screen. On Win9x every LAUNCH child gets its own console. A run that was killed can leave that console behind, and Win98 will not shut down past a running DOS VM. Its "terminate it now?" dialog defaults to **No**, so an unattended restart waits forever. **Fix (retro-agent `0113b95c`):**
+- `scripts/fleet/win9xclose.py` closes every DOS box except the agent's own, matched by pid because the agent's console is renamed after its last command. It closes them with WINKEY9X WM_CLOSE and answers Y to the dialog that raises.
+- `safe-reboot.py` runs that close before REBOOT on a 9x box and refuses to reboot if anything stays open. Afterwards it confirms the agent went away and came back, exiting 6 if the box never went down and 7 if it never returned.
+- The Win9x bench closes its own leftover DOS boxes at the end of a run.
+
+**Don't trust REBOOT's `OK` on Win9x; check that the agent actually went down and came back.** Fleetbook recipe #121.
+
 ### 2026-12-05 - Voodoo 2 lane on `.243` (P54C 166, Win98): our open Glide 2 runs - gcc had hoisted the MMIO status read out of the idle loop
 
 Clean-room lane (retro-agent `voodoo-cleanroom/voodoo2/`, fork `voidsstr/retro3dfx-glide` branch `voodoo2` `83ca6d9`). Tests: `retro-agent/tests/python/test_voodoo2_glide_fixes.py`.
