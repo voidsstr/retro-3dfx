@@ -14,6 +14,11 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-06 (later still) - The ICD's forced -0.5 LOD bias cost RtCW 21% and Quake III 4% on the V5 6000: ICD 0.1.86 defaults it to 0 (clean-room lane, MesaFX)
+- **A "sharpening" negative LOD bias is not free on a fill-limited card.** It picks a larger mip level, so it reads more texels. The ICD re-applied -0.5 at every texture setup, a Voodoo3-era tweak, and it also overwrote the application's own `GL_TEXTURE_LOD_BIAS_EXT`.
+- **Measured A/B/A on `.124`** (4 chips, 1024x768x32, vsync off): RtCW 52.5 / 63.6 / 52.2 and Quake III 94.0 / 97.5 / 94.1 with `FX_LOD_BIAS` unset / 0 / unset. 0.1.86 on the box reads RtCW 63.9 and Q3 97.5. `FX_LOD_BIAS=<v>` still forces a value.
+- **Bench trap:** the all-ours lane stages the checkout's `out/glide3x_h5.dll` beside the game. A stale build there (38a891e8) silently replaced the deployed Glide (07c96fd9) in every all-ours row. Check the md5 the bench prints against `system32\glide3x.dll`. Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1205/lodbias_ab/`.
+
 ### 2026-12-06 (later) - Tiled colour + Z buffers double vcr-kmd's D3D fill on one VSA-100: the linear layout was the 3.6x gap's main cause (clean-room lane, LAB rows)
 - **Measured with the tiled buffer lab on `.124`** (`vcrctl lab set 0/1/3` between `d3dprobe perf --fill` runs, 1024x768x16, one chip, 166.8 MHz), in px/clk: texture + Z went from 0.252 to 0.301 with Z tiled and to **0.563** with Z + colour tiled (2.23x). Z only went from 0.488 to 0.928, blend from 0.576 to 0.954, and flat fill stayed at 0.97.
 - **The colour buffer is the bigger half.** Tiling only Z buys 19%. Any memory access pattern that reads and writes the colour buffer (blend, Z-tested writes) pays the linear layout's page misses.
