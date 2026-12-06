@@ -14,6 +14,12 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-06 (afternoon) - Tiled render targets through private shadows: System Shock 2 +50 % on one VSA-100, and the chip will not draw a tiled Z beside a linear colour buffer (clean-room lane, vcr-kmd)
+- **The design that ships:** the 3D engine draws a flip-chain buffer and its Z into private 4 KB-aligned TILED shadows. One 2D copy (the source base with `SSTG_IS_TILED`, bit 31, and the stride in tiles - 3dfx's DDBLT32.C addressing) brings the linear block current before a Flip, a Lock or a Blt, and back after a CPU/2D write. Scan-out, desktop, Lock and Blt stay as they were. `Diag\D3DFeat` bit 0, on master 5236353c.
+- **Measured on `.124`:** SS2 1024x768x16 went from ~21.2 fps (the same driver unarmed) to 31.9-35, with one resolve and one unresolve per frame (its ~3 HUD Locks). The flip wait never fires, since drawing never touches a buffer the screen may show. Every GDI capture is now a whole frame.
+- **Hardware fact (found by d3dprobe, 2/42 windowed):** a tiled aux (Z) buffer beside a LINEAR colour buffer does not render. Glide never mixes them, and now neither do we: the Z is tiled only with its colour.
+- **The 2D engine's tiled-to-linear copy works on the VSA-100 as the vendor used it.** It is the building block for anything that keeps scan-out linear while the 3D engine draws tiled. Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1205/tiledrt/`.
+
 ### 2026-12-06 (later still) - The ICD's forced -0.5 LOD bias cost RtCW 21% and Quake III 4% on the V5 6000: ICD 0.1.86 defaults it to 0 (clean-room lane, MesaFX)
 - **A "sharpening" negative LOD bias is not free on a fill-limited card.** It picks a larger mip level, so it reads more texels. The ICD re-applied -0.5 at every texture setup, a Voodoo3-era tweak, and it also overwrote the application's own `GL_TEXTURE_LOD_BIAS_EXT`.
 - **Measured A/B/A on `.124`** (4 chips, 1024x768x32, vsync off): RtCW 52.5 / 63.6 / 52.2 and Quake III 94.0 / 97.5 / 94.1 with `FX_LOD_BIAS` unset / 0 / unset. 0.1.86 on the box reads RtCW 63.9 and Q3 97.5. `FX_LOD_BIAS=<v>` still forces a value.
