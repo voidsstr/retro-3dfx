@@ -14,11 +14,11 @@ it until a Voodoo card goes back in.
 
 ---
 
-### 2026-12-05 (later still) - UT 436 "not as fast as it should be" on `.124` was the staged GlideDrv `RefreshRate=60Hz` capping it at 60 fps with vsync on (game config, agent GAMERES - no driver lane)
-- **Before tuning a driver, check a vsync-on cap.** UTbench 1024x768x16, 4 chips, vsync on: 55.36 avg with **max 60.71** at the staged 60Hz; 62.71 (max 89.69) at 100Hz; vsync off 63.69. A max that sits at the refresh is the giveaway.
-- **On a Voodoo box UE1 renders through GlideDrv, so `[GlideDrv.GlideRenderDevice] RefreshRate` is live** (retro-agent CLAUDE.md said otherwise). GlideDrv takes only its own strings 60/70/72/75/80/85/90/100/120 Hz and falls back by itself.
-- **Ruled out by measurement:** triple buffering (`FX_GLIDE_ALLOC_COLOR=3`, 62.52) and `CacheSizeMegs=32` (62.46). Past 100 Hz the single-core Athlon is the limit, with 4 chips.
-- **Fix:** retro-agent 1.101.1 GAMERES `%GLIDEHZ%` (`agent/shared/gameres.h:gr_glide_hz`); `.124` took 100Hz from the startup pass alone. Evidence `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1205/ut99/refresh_ab/`.
+### 2026-12-05 (later still, CORRECTED) - a UE1 Glide BENCH on `.124` is vsync-capped at 60 fps by the staged GlideDrv `RefreshRate=60Hz`; a player using the desktop icon never was (game config, agent GAMERES - no driver lane)
+- **Before calling a cap a user-facing bug, run the title the way the user starts it.** v56k_bench starts `UnrealTournament.exe` directly. The Play and Join launchers have written `RefreshRate` from `FR_HZ` at every start since 2026-10-02, and on `.124` `FLEETRES.EXE -cmd` answers `FR_HZ=100` and `FR_UE1DEV=GlideDrv`. The first version of this entry blamed the user's "not as fast" on the 60 Hz cap. That was wrong: their UT was already at 100 Hz, and what remains is the CPU limit.
+- **Measured (bench, UTbench 1024x768x16, 4 chips, vsync on):** 55.36 avg with **max 60.71** at the staged 60Hz; 62.71 (max 89.69) at 100Hz; 63.69 with vsync off. A max that sits at the refresh is the giveaway. Triple buffering (62.52) and `CacheSizeMegs=32` (62.46) changed nothing.
+- **On a Voodoo box UE1 renders through GlideDrv, so `[GlideDrv.GlideRenderDevice] RefreshRate` is live** (retro-agent CLAUDE.md said otherwise). GlideDrv takes only its own strings, 60/70/72/75/80/85/90/100/120 Hz, and falls back by itself.
+- **Fix, so bench rows and non-launcher starts (the "3dfx Voodoo" shortcut, the bare exe) are not capped:** GAMERES `%GLIDEHZ%` writes the launchers' own number (FR_HZ stepped down to GlideDrv's table). Agent 1.101.1 took the per-target best instead, which could rewrite the launchers' value forever on a box whose desktop is not at its best rate; 1.101.2 fixes that. Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1205/ut99/refresh_ab/`.
 
 ### 2026-12-05 (late) - "Unreal Tournament stutters once in a while" on `.124` was the agent WATCHDOG, not a driver: a batch loop started six processes every 90 s (fleet tooling - no driver lane)
 - **Measure stutter, not averages.** An fps average barely moves for 2-5 s of 15-23 ms hitches every 90 s. `retro-agent/scripts/benchmarks/hitchprobe.py <ip>` runs a CPU-bound spinner hidden at NORMAL priority, as a game's loop is, and groups the gaps into bursts. The burst INTERVAL identifies the culprit: here it was ~95 s.
