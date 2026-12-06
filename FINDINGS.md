@@ -14,6 +14,12 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-06 - System Shock 2 "polygons flickering" on `.124` was our D3D HAL drawing into the buffer still on screen: Flip returns before the retrace latches it (clean-room lane, vcr-kmd)
+- **A flip is not done when Flip returns.** The chip latches the new start address at the next retrace, and until then the old front is scanned out. It is the buffer a double-buffered game draws its next frame into. vcr-kmd's Lock and Blt refused it while the flip was pending; DrawPrimitives2 and Clear2 did not. SS2 draws its walls first and the tram car last, so the car vanished for up to a refresh on every frame.
+- **The flip counters said so all along:** the user's 11.6 h session logged `flips 948844: retrace 3512, deadline 945331`. Almost every flip "completed" by the deadline, because nothing polled. That ratio is the signature of a D3D game that never waits for its flips.
+- **Measured fix (Diag\D3DSafe bit 4, vcr-kmd 5ec3c20c):** 1151 of 1154 frames waited, longest 9.9 ms at 100 Hz, none capped. The flips now complete by retrace (1111/1154). Cost: 21.72 to 19.16 fps (-11.8 %). Correct vsync'd double buffering idles until the retrace; the command FIFO and swapbufferCMD flips are what overlap it.
+- **Do not judge this flicker from screenshots:** GDI's capture reads one buffer of the flip chain, the back buffer every other frame. Both arms show half-drawn frames. Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1205/ss2_flicker/`.
+
 ### 2026-12-05 (later still, CORRECTED) - a UE1 Glide BENCH on `.124` is vsync-capped at 60 fps by the staged GlideDrv `RefreshRate=60Hz`; a player using the desktop icon never was (game config, agent GAMERES - no driver lane)
 - **Before calling a cap a user-facing bug, run the title the way the user starts it.** v56k_bench starts `UnrealTournament.exe` directly. The Play and Join launchers have written `RefreshRate` from `FR_HZ` at every start since 2026-10-02, and on `.124` `FLEETRES.EXE -cmd` answers `FR_HZ=100` and `FR_UE1DEV=GlideDrv`. The first version of this entry blamed the user's "not as fast" on the 60 Hz cap. That was wrong: their UT was already at 100 Hz, and what remains is the CPU limit.
 - **Measured (bench, UTbench 1024x768x16, 4 chips, vsync on):** 55.36 avg with **max 60.71** at the staged 60Hz; 62.71 (max 89.69) at 100Hz; 63.69 with vsync off. A max that sits at the refresh is the giveaway. Triple buffering (62.52) and `CacheSizeMegs=32` (62.46) changed nothing.
