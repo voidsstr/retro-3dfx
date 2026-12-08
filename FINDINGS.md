@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-08 (evening) - vcr-kmd: a stale tiled-shadow entry pasted an old frame over a new surface; the vertex diet on silicon - packed colour + TMU1 W pixel-exact for +1.8%, the FIFO credit off (clean-room lane, vcr-kmd)
+- **Tiled render targets (D3DFeat bit 0) kept shadow entries past their surfaces.** The table is keyed by the
+  surface's LINEAR block and only `DrvDisableDirectDraw` cleared it. A fullscreen D3D session at the desktop's
+  own mode (1024x768x32) changes no mode, so its back buffer's entry outlived it; the next WINDOWED device's back
+  buffer was allocated on that block and every Lock "resolved" the old fullscreen frame over it: d3dprobe windowed
+  42/42 -> 2/42 on `.124` until a 640x480 session's mode change. The chain's `DestroySurface` never named the
+  blocks either (no free logged) - still unexplained. Fix: every use asks whether the surface holding the block
+  owns the entry (`vcr_trt_owns`: flip-chain colour or Z, same pitch and size); a stale one is dropped, its 3 MB
+  shadow freed, two ring lines say why. Verified: 42/42 after the same sequence, probe CRCs unchanged.
+- **A log line longer than the ring loses its point:** the first stale-drop line was 133-146 characters and the
+  flight recorder keeps 95 - the new surface's pitch and caps (the ownership verdict) never reached it. Split in
+  two events with the values in the numeric fields; a test now formats every new line at its worst case.
+- **The vertex diet (`Diag\D3DFastSetup`) on silicon, System Shock 2 on the HAL at 1024x768x16:** packed sARGB
+  colour + TMU1 W from W0 (0x11) is pixel-exact (iterexact CRC32 = the baseline's, texpersp 0 mismatches, the
+  game's frame unchanged) and gave 35.3 vs 34.7 fps with 26% fewer setup words and 64% fewer status reads. The FIFO
+  CREDIT (bit 1) missed 1177 times in 60 s of SS2 - always one entry short, an uncharged write in SS2's path - and
+  ran 4% slower even verified. **SS2's HAL frame is the chip's, not the transport's:** a quarter fewer words
+  bought 1.8%. Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/fastsetup_boots/README.md`.
+
 ### 2026-12-08 (later) - The Dark Engine writes its Lock-drawn HUD at pitch width x 2 whatever lPitch says; a 2D menu in 4-chip SLI needs a system-memory mirror of the primary; Thief Gold runs through ddglide at 1280x960x32; the retail Dark Engine DOES take game_screen_size up to 1024x768 (clean-room lane, ddglide)
 - **Thief Gold's HUD (health shields, light gem) is drawn by Lock into the back buffer at a pitch of width x 2 - the engine ignores lPitch.** On a raw Glide LFB lock (stride 8,192 bytes) the health bar landed near row 72, four times, 128 rows apart (4-chip SLI stores a broadcast write in every chip), as dashed lines. ddglide now hands every in-game frame-buffer Lock the game-size shadow at 1:1 too (`lockshadow=1`); a shadow's pitch IS width x 2. **Correction to the entry below:** SS2's Locks write nothing in the scenes seen, but that is not a Dark Engine rule - Thief's HUD writes 5,280 pixels a frame through the same three Locks.
 - **A 2D menu drawn into the primary needs a mirror in 4-chip SLI.** The game reads its own menu back (a software cursor saves the background under it), and a front-buffer read in SLI returns squashed bands. ddglide gives a never-flipped 1:1 session's primary a system-memory copy holding the real pixels and uploads only the write-watched rows at Unlock; menu grabs became exact. (The GDI view of a 640x480 Dark Engine menu is offset by 57,344 pixels and misses everything below row ~390.)
