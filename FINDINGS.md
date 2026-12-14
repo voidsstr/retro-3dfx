@@ -14,6 +14,38 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-14 - vcr-kmd + h5 Glide: the "inverted colours" in Quake III on the V5 6000 - most likely cause found offline, NOT yet on silicon (clean-room lane, vcr-kmd + retro3dfx-glide)
+- **A screenshot that looks right proves nothing about colour.** The 12-05 "Quake III colours fixed"
+  rested on an engine screenshot and `vcrctl fbshot --probe`. Both read memory BEFORE the colour table
+  (CLUT) the DAC uses: fbshot decoded 15-32 bpp raw, and --probe reads no CLUT. The user saw it again
+  on 12-11. A colour verdict needs a CLUT read or a person at the screen. fbshot now applies the
+  layer's bank, or prints `UNVERIFIED`.
+- **3dfx's "DDraw communication hack" asks for 8 bpp whenever Glide's resolution equals the SAVED
+  desktop's** (h5 `minihwc/win_mode.c` setVideoMode), so that the restore at close is a real mode
+  change. FLEETRES gives a 4:3 CRT the desktop's own mode, so after `.124`'s desktop went to 1024x768
+  every Quake III session ran over a 1024x768x8 PDEV (ring: "mode 52: 1024x768x8@100"). At the LAN
+  the desktop was 1280x1024, Quake III ran 1280x960, and the hack never fired.
+- **At 15-32 bpp the VSA-100's CLUT is a per-channel lookup, and the Glide overlay reads bank 0 -
+  the bank an 8 bpp palette lives in.**
+  - GDI takes a SetDeviceGammaRamp at 8 bpp without the driver's gamma hook: the ring shows the
+    ramp stored and re-applied to the next 32 bpp PDEV.
+  - Its way to apply one there is the palette. A 3-3-2 palette in that bank turns brown walls
+    violet-blue and shadows magenta.
+  - 3dfx's own NT driver drops that write while Glide holds the board (`GLIDE_EXCLUSION` in
+    DrvSetPalette/HWSetPalette). vcr-kmd's DrvSetPalette had no owner check.
+  - Inferred, not yet observed: the DrvSetPalette during the session (it logs only at TRACE).
+- **Fixes, host-tested only:**
+  - vcr-kmd `Diag\PalGuard` (default OFF): no palette hardware write under a Glide owner, reloaded
+    at the release.
+  - Glide fork branch `retro3dfx-samemode` `104fa84` (our h5 Glide only): a truecolour depth the
+    desktop is not at, instead of 8 bpp. It also restores id Tech 3's overbright: the ramp then
+    reaches the gamma hook. The vendor's Glide and our h3 (Banshee/V3) builds keep the hack, and
+    PalGuard is their only protection.
+  - Stop-gap: a 1280x1024@85 saved desktop.
+  - Plan and ring citations: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/colours_1214/README.md`.
+- Refuted along the way: a 1024x768@100 SLI scan-out fault, the vendor splash plugin's ABGR
+  handling, slave CLUTs out of step, a CLUT loaded with the address-invert bit clear.
+
 ### 2026-12-08 (evening) - vcr-kmd: a stale tiled-shadow entry pasted an old frame over a new surface; the vertex diet on silicon - packed colour + TMU1 W pixel-exact for +1.8%, the FIFO credit off (clean-room lane, vcr-kmd)
 - **Tiled render targets (D3DFeat bit 0) kept shadow entries past their surfaces.** The table is keyed by the
   surface's LINEAR block and only `DrvDisableDirectDraw` cleared it. A fullscreen D3D session at the desktop's
