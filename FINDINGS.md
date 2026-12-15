@@ -14,6 +14,41 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (evening) - Voodoo 2 lane (W98BUILD): a Win98 launcher that needs its OWN path, or writes a registry PATH - `PROMPT $p` and advpack, never regedit or setupapi (retro-agent `stage-win9x.py`)
+- **A staged launcher cannot carry its own path.** It is copied byte-identically to `.243` (`E:\GAMES`)
+  and the build VM (`C:\GAMES`), and GAMESYNC merges `install.reg` verbatim (no GamesDir
+  substitution). COMMAND.COM has no `%~dp0`, so a title that must name an absolute path - an image
+  for DAEMON Tools to mount, a registry value the game reads - reads its folder at run time:
+  `echo @prompt set GDIR=$p$_> %TEMP%\GDIR1.BAT`, `%COMSPEC% /c %TEMP%\GDIR1.BAT> %TEMP%\GDIR2.BAT`,
+  `call %TEMP%\GDIR2.BAT`. The child shell prints its prompt, i.e. one `set GDIR=<cwd>` line.
+  Measured in the VM: **`GDIR=C:\GTITLE\Starsiege` - the LONG name**, so keep folder names free of
+  spaces and every expanded line within COMMAND.COM's 127 characters (`GDIR_LINES`).
+- **Writing a PATH into the registry from a Win98 .bat - three ways measured, one works:**
+  - an `echo`-built `.reg` through `regedit /s`: **the key appears and the values do not** - Win98's
+    regedit silently drops a REG_SZ whose backslashes are single, and `%GDIR%` cannot be doubled
+    in COMMAND.COM;
+  - `rundll32 setupapi,InstallHinfSection DefaultInstall 128 X.INF`: `%01%` came back as
+    `C:\WINDOWS\OPTIONS\CABS` (the setup-source path, not the INF's folder), and it returns
+    before the work is done;
+  - **`start /w rundll32.exe advpack.dll,LaunchINFSection %GDIR%\X.INF,DefaultInstall,1`** with
+    `AdvancedINF=2.5` in `[Version]`: waits, shows nothing, and `%01%` = the INF's own folder, in
+    8.3 form (`C:\GTITLE\STARSI~1`). Starsiege's `HKLM\SOFTWARE\Dynamix\Starsiege\Path` (a mission
+    page-faults without it) is written this way at every launch (`SSPATH.INF`).
+- **The 86Box VM's SMB through SLiRP can die mid-copy, and REBOOT may not bring it back.** A 437 MB
+  GAMESYNC stopped at 56 MB: error 55, then 53 ("The computer name specified in the network path
+  cannot be located") on every retry, `net use` showing `Disconnected`, while `ping 192.168.1.122`
+  answered (SLiRP emulates ICMP - it proves nothing about TCP) and the NAS served SMB1 on 139 to the
+  host. The agent's `REBOOT` then took the agent down and left Windows at the desktop - no
+  restart, nothing listening - which `vmreboot.py` does not catch (it power-cycles only a shutdown
+  stuck on the logo). A power cycle (`systemctl --user stop` + `systemd-run` the unit again, answer
+  86Box's moved-or-copied dialog) had the agent back in 150 s.
+- **Publishing a new title one file at a time was the slow part, not the NAS.** `stage-new-title.py`
+  spent 40 min on NeedForSpeed3 (991 files) and 18 min on POD Gold (436 files, 1.12 GB): a fresh
+  smbclient on the 2.0.2 dialect per file. One NT1 `mput` with the session STARTED in
+  `_incoming/<Title>` (`-D`: a failed cd ends smbclient before any command, rc=1 - a failed `cd`
+  inside `-c` would carry on in the parent) moved Starsiege's 773 files / 858 MB in 19 s; the
+  per-file md5 pass after it re-put nothing and the whole publish took 2 min.
+
 ### 2026-12-15 (afternoon) - Voodoo 2 lane (`.243`, W98BUILD): Direct3D needs DirectX 7, and DirectSetup must never run from the share - four traps on the way (retro-agent DXCORE 2)
 - **The Voodoo 2's 3dfx 3.02.02 kit is a DirectX 7 driver.** Under Win98 SE's own 6.1a (4.06.03.0518)
   its DirectDraw device reports `DDCAPS_NOHARDWARE` (caps 0x02000000, 0 video memory),
