@@ -14,6 +14,29 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 - vcr-kmd + h5 Glide: the garbled Quake III colours PROVEN and FIXED on the V5 6000 - and the harness can now SEE what the monitor gets (clean-room lane, vcr-kmd + retro3dfx-glide)
+- **Seen, not inferred.** `vcrctl clut` read the colour table the DAC uses DURING Quake III
+  (`Diag\ClutRead` = 1, the miniport's read-only kind). `vcrctl fbshot --clut` photographed the
+  scanned-out overlay through that table, and it showed exactly the user's description: "mainly
+  bright yellow and the graphics are garbled".
+- **Proof (T1, guard off).** Under the hack's 1024x768x8 PDEV the ring logged
+  `DrvSetPalette 0+256 under Glide owner N: WRITTEN`. Bank 0, which the overlay reads, held GDI's
+  palette with Quake III's 2x ramp applied: Windows' reserved colours 800000/c0c0c0 came out
+  ff0000/ffffff.
+- **Fix, two halves, both verified:**
+  - `Diag\PalGuard` = 1 holds the write: Glide's ramp stays and the colours are right, but darker.
+  - Glide `104fa84` (the hack asks for a truecolour depth) gives a 16 bpp PDEV, so Quake III's
+    overbright ramp goes through the gamma hook: right colours at full brightness.
+  - `.124` runs both. The Glide fork's glide-devel-sezero is fast-forwarded to 104fa84.
+- **Rule (CLAUDE.md "SEE WHAT THE MONITOR GETS", user directive): a picture-quality verdict on the
+  V5 6000 comes from `fbshot --clut`.** Engine screenshots, GDI SCREENSHOT, fbshot without --clut and
+  --probe all read the frame before the CLUT.
+- **Capture artifacts, not screen faults:** a moving scene comes out in horizontal bands from
+  different frames (the read spans dozens of flips), and a single dark row can be the read racing a
+  flip.
+- Evidence: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/colours_1214/hw/`;
+  test `tests/python/test_vcr_kmd_colours_hw.py`.
+
 ### 2026-12-14 - vcr-kmd + h5 Glide: the "inverted colours" in Quake III on the V5 6000 - most likely cause found offline, NOT yet on silicon (clean-room lane, vcr-kmd + retro3dfx-glide)
 - **A screenshot that looks right proves nothing about colour.** The 12-05 "Quake III colours fixed"
   rested on an engine screenshot and `vcrctl fbshot --probe`. Both read memory BEFORE the colour table
