@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 - Glide's REGISTRY KEY cost every OpenGL/Glide title ~10% on the V5 6000: mipmap dithering from the 3dfx Control Panel (clean-room lane, our h5 Glide; applies to any Glide that reads the key)
+- **`HKLM\SYSTEM\CurrentControlSet\Services\3dfxvs\Device0\glide` is read by OUR Glide too.**
+  hwcGetenv looks in the process environment, then HKCU, then this key. The 3dfx Control Panel had
+  set `FX_GLIDE_LOD_DITHER` = 1 ("MIP Map Dithering") there by 12-05.
+- **Measured cost** at 1024x768x32 on 4 chips: Quake III 97.5 -> 108.2 fps (-11%), RtCW -10.5%,
+  Serious Sam TSE -11.8%, Quake II -7%. UT GlideDrv is CPU-bound and barely moves. The user chose
+  off. The reviews ran with it off (the vendor default).
+- **How it hid:** a "10% regression since October" survived a DLL bisect, a kernel A/B (the
+  09-30 kernel read the same), boot-fresh, fill-rate, desktop-layout and CPU-accounting checks,
+  because no benchmark row recorded that key. `v56k_bench.py` now records all four Glide setting
+  sources and the effective value in every run's `versions.json`.
+- **Rule:** before chasing a performance loss on a 3dfx box, read the Glide key and the
+  environment. A control-panel tick outlives every driver swap.
+- Also from the same day: Glide per-frame stats (`FX_GLIDE_STATS`, fork branch
+  `retro3dfx-stats`). Quake III at 1024x768x32 feeds the card ~364 KB of commands a frame
+  (~38 MB/s), the CPU waits ~1 ms a frame, and the card is bound by per-chip memory bandwidth.
+  ICD shared-vertex strips gave nothing (dropped); skipping redundant combine/state calls gave
+  +1.3-1.6%. Evidence: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1215/`.
+
 ### 2026-12-15 - vcr-kmd + h5 Glide: the garbled Quake III colours PROVEN and FIXED on the V5 6000 - and the harness can now SEE what the monitor gets (clean-room lane, vcr-kmd + retro3dfx-glide)
 - **Seen, not inferred.** `vcrctl clut` read the colour table the DAC uses DURING Quake III
   (`Diag\ClutRead` = 1, the miniport's read-only kind). `vcrctl fbshot --clut` photographed the
