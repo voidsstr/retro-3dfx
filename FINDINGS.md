@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 - EVERY Quake II "16-bit" run on the V5 6000 was a 32-bit render - on our ICD AND on AmigaMerlin's (clean-room lane + the AmigaMerlin rows already published)
+- **Quake II 3.20's ref_gl never asks the ICD for 16 bits.** It always requests `cColorBits=24`,
+  `cDepthBits=32` (dwFlags 0x25); `gl_bitdepth 16` only changes the DESKTOP depth through
+  ChangeDisplaySettings. A desktop-following ICD turned that into a 16-bit format; a Voodoo4/5 ICD
+  does not: our MesaFX `fxwgl.c` wglChoosePixelFormat remaps the request to 32 on a Voodoo4/5
+  (pixel format #6, ARGB8888 + 24-bit Z + 8-bit stencil), and Glide takes the screen exclusively,
+  so the 16-bit desktop changes nothing.
+- **Evidence:** all 154 earlier Quake II "16-bit" logs under `retro-agent .../v56k-bench/
+  scripts/benchmarks/results` print `using gl_bitdepth of 16` and then `GL PFD: color(32-bits)`;
+  the 2026-12-15 open-stack round's `q2_800x16`/`q2_1024x16` logs say the same. Why "1024x768 x16"
+  read 174.0 and "x32" 173.8: the same render twice. Quake III (`PIXELFORMAT: color(16-bits)`)
+  and Serious Sam TSE (`Color bits: 16 (5:6:5:0)`) DO get 16-bit when asked.
+- **Consequence:** specpicks' AmigaMerlin Quake II rows carry 15 duplicates labelled 16-bit (fps
+  within noise of their 32-bit twins). A Quake II row is labelled by the engine's `GL PFD` line,
+  never by the depth the runner asked for (specpicks `load-voodoo5-6000-open-stack.py`
+  `actual_depth()`). The published 16-bit Quake II reviews (DG21, ML21, VAS) are genuine 16-bit
+  on their drivers, so there is no like-for-like 16-bit Quake II row of ours until the ICD can
+  honour one: opt-in `RETROGL_COLORBITS=16` (ICD 0.1.90, in progress).
+
 ### 2026-12-15 - Glide's REGISTRY KEY cost every OpenGL/Glide title ~10% on the V5 6000: mipmap dithering from the 3dfx Control Panel (clean-room lane, our h5 Glide; applies to any Glide that reads the key)
 - **`HKLM\SYSTEM\CurrentControlSet\Services\3dfxvs\Device0\glide` is read by OUR Glide too.**
   hwcGetenv looks in the process environment, then HKCU, then this key. The 3dfx Control Panel had
