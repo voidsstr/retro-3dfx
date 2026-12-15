@@ -14,6 +14,34 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (evening) - Voodoo 2 lane (W98BUILD): Thief Gold renders on the Voodoo 2's Direct3D under DirectX 7 by itself; one GDI capture tells the hardware from the software renderer; two VM traps (retro-agent `stage-win9x.py` THIEFV.BAT, `vmclose.py`)
+- **Proven:** Thief Gold 1.37 (Dark Engine: `lgd3d` is a DirectX 6 client, and there IS a software
+  renderer - `THIEF.EXE` carries "3D graphics acceleration will be unavailable." and `disallow_hardware`).
+  From the desktop `.pif` of a fresh test-library sync, the training mission rendered fullscreen at
+  640x480 on the Voodoo 2 in the P166 VM under DirectX 7. **No `d3d_driver_index` line needed**: the
+  engine takes the only Direct3D HAL by itself. Frames: `~/.retro-fleet/era243/ThiefGold/proof/`.
+- **Hardware vs software in one capture:** the agent's `SCREENSHOT 0` reads the 2D card through GDI.
+  While 86Box's window showed the scene, GDI showed the Win98 desktop with "Thief 1.37" in the
+  taskbar - the frame was on the Voodoo, not a software render on the Cirrus. Close-ups agree:
+  bilinear-filtered texels and the V2's ordered dither. Use it for every D3D title with a software path.
+- **Every staged `Play *.bat` is cmd.exe, and a floor moved onto one can be MARGINAL on the P166 -
+  MARGINAL deploys.** Thief's 200 MHz (the no-3D-card figure) moved onto `Play Thief Gold.bat`: 165 MHz,
+  MARGINAL, and the icon reached the 98 desktop and opened onto `Invalid switch - /D`. Every patch in
+  `stage-win9x.py` now says `min_os: win2k` itself (VM log: `SHORTCUT SUPPRESSED ... os: OS too old`).
+  The gate rules run over the live library with .243's profile (E: free space, today's overrides)
+  find 0 such icons for .243 now.
+- **86Box halts the whole VM on a write to the Voodoo's `intrCtrl`:** `vmclose.py`'s `close_all()`
+  closes DOS boxes and dialogs only, so THIEF.EXE (Win32) outlived its `start /w` box; GLRESET opened
+  Glide on the same board under the live Direct3D context and 86Box raised `Fatal error: intrCtrl write
+  3f959a8b` (= 1.1688f, a stray parameter write into a register 86Box does not emulate) and stopped.
+  vmclose now refuses GLRESET while anything outside `C:\WINDOWS` and `C:\RETRO_AGENT` runs.
+- **A test-library sync that ends "with errors" can hand the VM to the REAL library within 2 minutes:**
+  if `GAMESYNC RESET` ran before that boot's startup thread reached its marker check, the thread loops
+  `if no marker and not running: gs_start(NULL)` (`agent/src/gamesync.c`), and a failed run writes no
+  marker. Seen 16:06 - `library: \\...\Games-Library`, 171 titles sizing; `GAMESYNC ABORT`, 0 files
+  written. Wait for this boot's `already provisioned ... - idle` before RESET, and resume a failed test
+  run until `gamesync.done` exists.
+
 ### 2026-12-15 (late afternoon) - V5 6000 (clean-room lane): a long-running boot costs Quake III 7-18%; 0.1.89 = 0.1.91 in one boot; Counter-Strike 1.6 is not measurable on 255 MB; vanilla DOOM 3 refuses on ANY VSA-100 ICD, and with a 2-byte start-check bypass its ARB path runs CPU-bound at ~12.5 fps
 
 - **A long-running boot reads Quake III 7-18% LOW; a fresh `safe-reboot.py` boot does not.** Same box,
