@@ -1781,6 +1781,7 @@ sounds simple enough not to need it.
 
 
 ## 2026-09-25 (dawn) - V5 6000: "cfg 2 vs cfg 5" is a BOOT effect, not a Glide one; Quake II single-pass +64 % over AmigaMerlin
+- **2026-12-15 - DirectX for 9x titles: Half-Life wants 6.1, Win98 SE already ships 6.1a (4.06.03.0518).** A DirectX redist must never come from a 1997-99 game installer. The Half-Life GOTY disc carries DirectX **7** (4.07.00.0700), not 6. The only DX6 redist on the share is the NHL 2000 disc's `DIRECTX6` (6.1, 4.06.02.0436), now staged as `Games-Library/_redist/DirectX61`. Agent 1.103.0 runs it from `requires.json` `min_directx`/`directx_redist` only below the floor (`agent/shared/dxprereq.h`). Its DXSETUP holds no "silent" string anywhere, so `/silent` is UNPROVEN: test it in a W98BUILD disk copy with the registry Version lowered before trusting it.
 
 - **SSTH3_SLI_AA_CONFIGURATION 2 and 5 are the same case in Glide** (gpci.c
   `default:` - all chips SLI, no AA; the Dual/Quad names are 3dfx Tools' per-board
