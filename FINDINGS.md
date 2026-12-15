@@ -14,6 +14,36 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (evening) - V5 6000 (clean-room lane): ~20 % of the pixels Quake III and Serious Sam draw fail the depth test; the VSA-100's pixel counters must be read free-running, never reset; Mesa 6.2 cannot update an FXT1 level in place
+
+- **Overdraw, measured by the chip itself** (our h5 Glide, fork `retro3dfx-pixstats` b187da7,
+  `FX_GLIDE_STATS`; 4 chips no AA, clean boot; `retro-agent .../perf_1215/reinventfx/README.md`):
+  Serious Sam TFE `auto-demoMP0001` 1024x768x16 - depth complexity 3.46, 20.6 % of pixels_in rejected
+  by Z; Quake III `demo four` 1024x768x32 - 3.10 and 19.7 % (+6.1 % alpha-test). The VSA-100 has no
+  early Z, so those cost full fill: ~20 % is the CEILING of any hidden-geometry culler's fill saving
+  (only wholly-hidden triangles can be dropped). TFE at 75 fps is ~204 Mpix/s through four chips, a
+  third of their single-texture peak: at 1024x768 no AA the box is CPU-bound there.
+- **Never read-then-reset the pixel counters.** `grReset(GR_STATS_PIXELS)` is a nopCMD in the FIFO the
+  card reaches only after the queued frames, while a register read returns at once - read-then-reset
+  loses ~half a frame of counts. Read them free-running at each swap with a mod-2^24 advance; a read
+  more than ~40 ms after the last can have missed a whole wrap (DOOM 3 at 12 fps: unusable). The sixth
+  counter, `fbiStenciltestFail`, is not read by Glide's `grGet` set: a stencil reject is in pixels_in
+  and in none of the fail counters.
+- **Mesa 6.2 cannot update an FXT1 level in place:** `glTexSubImage2D` into a compressed level must be
+  4-aligned (`subtexture_error_check` - Quake II's lightmap updates at arbitrary offsets are simply
+  refused), and what passes is re-encoded in whole 8x4 blocks from the block below the offset
+  (`texstore_rgb_fxt1`, its 8-alignment ASSERT compiled out by -DNDEBUG), rewriting texels the update
+  never covered. Forced FXT1 (ICD 0.1.92, `RETROGL_TEXCOMPRESS=force`) therefore turns a texture back
+  to uncompressed at its first in-place update.
+- **Mesa 6.2's `fxt1_decode_1` addresses a block as (j/4)*(width/8)+i/8 with the TRUE width:** levels
+  narrower than 8 and taller than 4 (4x8, 2x16, 1x32) decode row 4+ from the first block row. Only
+  software fallbacks and `glGetTexImage` use it on our ICD (since 0.1.86); left as is so unset stays
+  0.1.91-identical.
+- **Build-reproducibility traps:** mingw's auto image base is 0x61500000 plus a hash of the OUTPUT PATH
+  (every rebuild elsewhere gets a new md5 - relink at the reference base to compare); inserted lines
+  move the `__LINE__` constants `GR_CHECK_SIZE` compiles in, so compare objects with `__LINE__`
+  neutralised; PE objdump labels relocations DISP32/dir32, not R_386_*.
+
 ### 2026-12-15 (evening) - Voodoo 2 lane (W98BUILD): Thief Gold renders on the Voodoo 2's Direct3D under DirectX 7 by itself; one GDI capture tells the hardware from the software renderer; two VM traps (retro-agent `stage-win9x.py` THIEFV.BAT, `vmclose.py`)
 - **Proven:** Thief Gold 1.37 (Dark Engine: `lgd3d` is a DirectX 6 client, and there IS a software
   renderer - `THIEF.EXE` carries "3D graphics acceleration will be unavailable." and `disallow_hardware`).
