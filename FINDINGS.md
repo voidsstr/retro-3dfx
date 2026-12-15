@@ -14,6 +14,44 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (late afternoon) - V5 6000 (clean-room lane): a long-running boot costs Quake III 7-18%; 0.1.89 = 0.1.91 in one boot; Counter-Strike 1.6 is not measurable on 255 MB; vanilla DOOM 3 refuses on ANY VSA-100 ICD, and with a 2-byte start-check bypass its ARB path runs CPU-bound at ~12.5 fps
+
+- **A long-running boot reads Quake III 7-18% LOW; a fresh `safe-reboot.py` boot does not.** Same box,
+  same ICD: Quake III 1024x768x32 uncompressed 109.7 fps in the morning's existing boot, 121.8 in two
+  separate clean boots (14:00 and 15:11; 0.1.90 and 0.1.91); 640x480x32 127.9 vs 144.7. Quake II, UT
+  (Glide), Serious Sam TSE: unchanged. So a no-AA REFERENCE for an AA table must come from a clean boot
+  like the AA rounds themselves; the morning round is raw data only (`perf_1215/aa_rounds/cfg5_noaa`
+  vs `passB_cfg5`, `icd091_cfg5`). Cause not isolated (Quake III only).
+- **ICD 0.1.89 and 0.1.91 measure identically in ONE boot** (Quake III uncompressed, 640x480x32 /
+  1024x768x32): 147.4 / 122.1 vs 147.6 / 122.1 fps (`icd_ab_089`, `icd_ab_091`). 0.1.90 is 0.1.89 plus
+  the opt-in `RETROGL_COLOR16` (fork `d10bcc6`). The article dataset pairs the 0.1.89 AA rounds with
+  the 0.1.90 clean reference through an explicit, evidenced declaration
+  (`v56k_dataset.py --same-icd-path`), never silently.
+- **Counter-Strike 1.6 is not a measurement on this box.** Runs of ONE cell climb run after run within a
+  boot (50.5 -> 56.1 -> 77.7 fps; 103.9 -> 134.0) and span 50-134 across three boots: `hl.exe` (~169 MB
+  committed) pages on 255 MB. A median of that is noise; `v56k_dataset.py` now flags any cell whose
+  runs disagree by >15% (`SPREAD_PCT`), and the open-stack loader publishes no CS row.
+- **DOOM 3 1.3 (id's official patch) refuses to start on our ICD** - and must on any VSA-100 ICD that
+  is honest about the chip: `R_CheckPortableExtensions` requires GL_ARB_multitexture,
+  GL_ARB_texture_env_combine, GL_ARB_texture_cube_map AND GL_ARB_texture_env_dot3, and the VSA-100 has
+  neither cube maps nor DOT3 (`X..GL_ARB_texture_cube_map not found`, `ERROR: The current video card /
+  driver combination does not support the necessary features.` = `#str_06780`). AmigaMerlin's ICD
+  was not tried.
+- **The check is one block at VA 0x4aac41; two bytes at file 0xaac51 (`38 1d` -> `eb 35`) skip only the
+  cube-map/DOT3 half**, and the ARB back end then draws without them by itself
+  (`RB_ARB_DrawInteraction` skips its bump pass unless both exist): `DOOM3_V5.exe`, made ON THE BOX from
+  its own stock exe (`retro-agent/scripts/benchmarks/doom3_v5patch.py`; id's binary is never
+  committed). `timedemo demo1 usecache`, Low spec, 4 chips no AA, ICD 0.1.91 as the SYSTEM ICD
+  (id Tech 4 sets its pixel format through GDI -> opengl32 -> the registered ICD whatever r_glDriver
+  says, so a game-local ICD by name cannot work): 640x480 **12.7 fps** (2148 frames), 800x600
+  **12.4**, 1024x768 **10.7** - CPU-bound. Pixel format color 32 / Z 24 / stencil 8.
+- **id Tech 4 prints no GL strings at start-up** - a row cannot name the ICD build that drew it until
+  `+gfxInfo` runs before the timedemo (the first DOOM3_V5 row was recorded `driver-mismatch` for that
+  reason; the bench now adds it and verifies the opened mode from `MODE: n, W x H`).
+- **Evidence:** `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1215/doom3/` (rounds, logs, the
+  copy script that verified all 26 files of the benchmark subset on `.124` - a manual copy, not a
+  GAMESYNC: the gate refuses Doom 3 there and `.124` is frozen for the campaign).
+
 ### 2026-12-15 (late) - retro agent 1.103.0 killed every Windows 7+ agent at GAMESYNC's first title: a C runtime `free()` on a `HeapAlloc` block, which XP tolerates and NT 6 does not (fleet tooling, agent - no driver lane)
 - **Symptom (`.186`, Windows 7 Pro x64):** the agent died about 40 s into every GAMESYNC - and 90 s after each boot, because `GAMESYNC RESET` had deleted `C:\RETRO_AGENT\gamesync.done` and the startup thread re-ran the sync. `agent.log` ended `*** UNHANDLED EXCEPTION code=0xc0000005 addr=77703B48 ***`, then `addr=77D73B48` after a reboot: **the same low 16 bits, so the same instruction in a system DLL that ASLR moved.** Windows stayed up (ping and SMB answered; the SMB2 negotiate reply's server start time proved no reboot), so this was not the GPU.
 - **Cause:** 1.103.0's new `gs_directx_prereq()` read each title's `requires.json` through `gs_slurp()` - `HeapAlloc(GetProcessHeap())` - and released it with msvcrt `free()`, which belongs to msvcrt's own heap. NT 6.x (low-fragmentation heap, per-heap encoded block headers) faults inside ntdll on that wrong-heap free; **XP's heap swallows it silently**, so `.124` synced fine on the same build and it shipped. Quake1, first in `_priority.txt`, ships a `requires.json`, so it died at the first title every time.
