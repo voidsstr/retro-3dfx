@@ -14,6 +14,14 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (late) - retro agent 1.103.0 killed every Windows 7+ agent at GAMESYNC's first title: a C runtime `free()` on a `HeapAlloc` block, which XP tolerates and NT 6 does not (fleet tooling, agent - no driver lane)
+- **Symptom (`.186`, Windows 7 Pro x64):** the agent died about 40 s into every GAMESYNC - and 90 s after each boot, because `GAMESYNC RESET` had deleted `C:\RETRO_AGENT\gamesync.done` and the startup thread re-ran the sync. `agent.log` ended `*** UNHANDLED EXCEPTION code=0xc0000005 addr=77703B48 ***`, then `addr=77D73B48` after a reboot: **the same low 16 bits, so the same instruction in a system DLL that ASLR moved.** Windows stayed up (ping and SMB answered; the SMB2 negotiate reply's server start time proved no reboot), so this was not the GPU.
+- **Cause:** 1.103.0's new `gs_directx_prereq()` read each title's `requires.json` through `gs_slurp()` - `HeapAlloc(GetProcessHeap())` - and released it with msvcrt `free()`, which belongs to msvcrt's own heap. NT 6.x (low-fragmentation heap, per-heap encoded block headers) faults inside ntdll on that wrong-heap free; **XP's heap swallows it silently**, so `.124` synced fine on the same build and it shipped. Quake1, first in `_priority.txt`, ships a `requires.json`, so it died at the first title every time.
+- **Fix:** both buffers released with `HeapFree(GetProcessHeap(), 0, ...)`; hotfix **1.103.1** = tag `v1.103.1` = v1.103.0 + those two lines only (the DXCORE work since 1.103.0 not shipped), proven on `.186` (the sync that died twice ran to done, 0 failed files) and published to the share. `tests/python/test_gamesync_heap_pairing.py` pins that `gamesync.c` never calls the CRT allocator. A box takes the new build only when its agent starts - reboot it.
+- **A dead agent also stalls autodeploy for the whole fleet:** `retro-autodeploy` polls a run it started for up to 2 h and handles boxes one at a time, so `.124`'s pending sync waited from 13:13 to 14:30 while it polled `.186`'s dead agent.
+- **Getting a crash-looping box back without its agent:** the C$ share with the console account reads `agent.log` and can write the marker back, or swap `retro_agent.exe` while the agent is stopped; `scripts/fleet/safe-reboot.py --rpc --rpc-user <account>` reboots it with the PXE hold armed.
+- Fleetbook: `agent-1-103-0-gamesync-crash-windows7-wrong-heap-free`.
+
 ### 2026-12-15 (late) - Voodoo 2 lane (W98BUILD): a Direct3D-only 1998 title renders on the Voodoo 2 under DirectX 7 - Mysteries of the Sith, staged with the values the game saved (retro-agent `stage-win9x.py` MOTSV.BAT)
 - **Proven, not inferred:** MotS has no Glide. Under DirectX 7 its Setup -> Display auto-selected
   `[HW:3D] Voodoo2 DirectX 7 Driver` + `[HW] Direct3D HAL`, and level 1 ran fullscreen at 640x480x16
