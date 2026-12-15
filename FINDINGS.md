@@ -14,6 +14,32 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (late) - Voodoo 2 lane (W98BUILD): a Direct3D-only 1998 title renders on the Voodoo 2 under DirectX 7 - Mysteries of the Sith, staged with the values the game saved (retro-agent `stage-win9x.py` MOTSV.BAT)
+- **Proven, not inferred:** MotS has no Glide. Under DirectX 7 its Setup -> Display auto-selected
+  `[HW:3D] Voodoo2 DirectX 7 Driver` + `[HW] Direct3D HAL`, and level 1 ran fullscreen at 640x480x16
+  accelerated in the P166 VM. Then the staged-game loop: purge, resync from a test library, launch
+  from the desktop `.pif` - accelerated with no setup at all. Frames:
+  `~/.retro-fleet/era243/JediKnightMotS/proof/verified-launcher-640x480.png`.
+- **The Sith engine keeps its display choice in HKLM, not HKCU** (`SOFTWARE\LucasArts Entertainment
+  Company LLC\Mysteries of the Sith\v1.0`, saved at a clean Quit): `b3DAccel`=1,
+  `displayDeviceGUID` = {472BEA00-40DF-11D1-A9DF-006097C2EDB2} - the DirectDraw driver the kit's
+  VOODOO2.INF registers, so the same on every box with that kit - `3DDeviceGUID` =
+  IID_IDirect3DHALDevice {84E63DE0-46AA-11CF-816F-0000C020156E}, and `displayMode` = an INDEX into the
+  game's sorted mode list (Voodoo 2: 512x384, 640x400, 640x480, 800x600, 1024x768 - so 2 = 640x480x16).
+  MOTSPATH.INF writes all four plus the paths through advpack before every start.
+- **JKMODE.EXE (the XP lane's helper) runs on Win98** and, dry, derives the same device, HAL and index
+  2 for both MotS and DF2. Higher modes on a real 12 MB card sort after 640x480, so the index should
+  hold on `.243`; JKMODE is the tool if its metal disagrees. **Verify on `.243`** - unproven there.
+- **So the D3D-only era titles SKIPped as 'unprovable in W98BUILD' are provable** (JK DF2, Thief Gold,
+  Rainbow Six, Shogo, Forsaken, Incoming, Re-Volt, Tomb Raider 2/3, Wipeout 2097, Interstate '76,
+  Dungeon Keeper Gold, Ignition): in a W98BUILD with DirectX 7, drive the game's own setup once,
+  read back what it saved, stage that, and prove it again from a purged resync.
+- **Gate trap on the way:** MotS's title-level `min_cpu_mhz` 200 would have kept the whole tree off
+  the P166 it had just been proven on; the title-level floor decides whether a tree is copied at all.
+  The README's 'at least a Pentium 133 with a good 3D accelerator card' is now the title's, and the
+  200 stays on the XP launcher it was set for (gamegate SCHEMA rule 6). Check every existing title's
+  title-level floor before giving it a `.243` launcher.
+
 ### 2026-12-15 (evening) - Voodoo 2 lane (W98BUILD): a Win98 launcher that needs its OWN path, or writes a registry PATH - `PROMPT $p` and advpack, never regedit or setupapi (retro-agent `stage-win9x.py`)
 - **A staged launcher cannot carry its own path.** It is copied byte-identically to `.243` (`E:\GAMES`)
   and the build VM (`C:\GAMES`), and GAMESYNC merges `install.reg` verbatim (no GamesDir
