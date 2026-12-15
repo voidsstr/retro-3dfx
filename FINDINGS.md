@@ -14,6 +14,31 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (night) - Win98 DOS lane (W98BUILD, `.243`): a Win98 DOS box HAS EMS and a mouse, while real DOS on `.243` has no mouse - Master of Orion and Ultima Underworld leave real DOS, Pacific Strike stays for VCPI (retro-agent `stage_win9x_dos.py`, `win9x-dos.json`)
+
+- **Windows gives every DOS box EMS with no EMM386.** MEM /C in the w98dx7 clone on the fleet
+  CONFIG.SYS's default BASE entry (HIMEM + DOS=HIGH): Total EMS 64M, Free 16M, largest
+  executable 576,704 bytes. **A DOSBox `ems=false` run is NOT a model of that box.** MOO1 and
+  UW1 were sent to real DOS (the EMS boot entry) on exactly that model, never measured.
+- **Windows answers a DOS box's mouse calls with no DOS driver.** The VM's AUTOEXEC loads
+  `C:\DOSGAME\CTMOUSE.EXE`, which finds 86Box's PS/2 mouse, so a plain VM run proves nothing
+  for `.243`, where CuteMouse reports "device not found" (USB mouse, 1997 BIOS without USB
+  legacy). With CTMOUSE.EXE renamed aside for one boot (MEM /C lists no CTMOUSE; `vmm32` grows
+  by exactly its 3,104 bytes), MOO1 played to its galaxy map and UW1 into the Abyss ("You see a
+  sack.") by mouse clicks. DOSSTAGE copies CTMOUSE.EXE back about a minute after the agent starts.
+- **What a DOS box lacks is VCPI.** Pacific Strike: Windows raises "Program Requires MS-DOS
+  Mode" (APPS.INF; answer No - Yes rewrites the shortcut), then PACIFIC.EXE prints "EMS driver
+  is not VCPI compliant." It ships Origin's JEMM.OVL. Redirect a quitting game's stdout to a
+  file to read it: the box closes before a frame shows it. Pacific Strike stays real DOS.
+- **Real DOS on `.243` has no mouse**, so a mouse-driven real_dos title starts there and cannot be
+  played. That includes Pacific Strike's menus (keyboard or gameport stick unmeasured).
+- **Driving a DOS game's mouse in 86Box through XTest:** 86Box measures each motion from the LAST
+  position it saw from the client, not from where it warps the pointer, so track the last sent
+  position. UW1 scales 2 mickeys per pixel and silently loses a 1-unit step, so move one axis at a
+  time in exact 2-unit steps.
+- Unmeasured: `.243`'s own USB mouse inside a DOS box (`.243` is powered off awaiting a physical
+  power cycle).
+
 ### 2026-12-15 (evening) - V5 6000 (clean-room lane): ~20 % of the pixels Quake III and Serious Sam draw fail the depth test; the VSA-100's pixel counters must be read free-running, never reset; Mesa 6.2 cannot update an FXT1 level in place
 
 - **Overdraw, measured by the chip itself** (our h5 Glide, fork `retro3dfx-pixstats` b187da7,
