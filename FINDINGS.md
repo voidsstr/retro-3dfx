@@ -497,6 +497,53 @@ it until a Voodoo card goes back in.
   ICD shared-vertex strips gave nothing (dropped); skipping redundant combine/state calls gave
   +1.3-1.6%. Evidence: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1215/`.
 
+### 2026-12-15 - How our h5 Glide and the VSA-100 setup unit cull and interpolate a strip, a fan and an independent triangle - read from the Glide GPL source and 3dfx's C model for ICD 0.1.87's RETROGL_STRIPS (default off; measured on `.124` the same day: no gain, dropped - the source facts below stand) (clean-room lane, retro3dfx-gl + retro3dfx-glide)
+- **Our h5 Glide culls an independent triangle TWICE.** It is built with `GLIDE_TRI_CULLING=1`
+  (`glide3x/h5/glide3/src/Makefile.mingw`, deployed commit 104fa84), and `_grUpdateTriPacketHdr`
+  (gglide.c) builds a hardware-cull-OFF `triPacketHdr` for independent triangles "so we're
+  consistent" with the software cull. But the deployed C triangle setup (`GLIDE_USE_C_TRISETUP`,
+  `internal_trisetup`, gxdraw.c) sends its packet through `TRI_STRIP_BEGIN(kSetupStrip, 3, ...)`
+  (fxcmd.h), which ORs in `cullStripHdr` - the strip header, hardware cull ON (so does the unbuilt
+  `FAST_C_CLIP` path's `AMG_TRI_STRIP_BEGIN`). So `_grTriCull` runs (zero area, or the culled sign, on the vertices AS GIVEN) and
+  the setup unit culls again. `grDrawVertexArray(GR_TRIANGLES)` just loops `grDrawTriangle`
+  (distrip.c); strips and fans go to `drawVertexList` (kSetupStrip / kSetupFan), and only the setup
+  unit culls those.
+- **`grCullMode` writes no register on the h5, and does not refresh `triSetupProc`.** The cull mode
+  lives in the packet-3 header (`sMode` bits) of every triangle packet: `grCullMode` stores
+  `cull_mode` and rebuilds the headers, nothing else. The cull/no-cull triangle setup is picked by
+  `_grValidateState` and `grCoordinateSpace` only, so the software cull can lag a mode change until
+  the next state validation; the hardware cull does not. Harmless for what is drawn. Glide enables
+  strip ping-pong only while culling (`kSetupPingPongDisable` with `GR_CULL_DISABLE`).
+- **`grCullMode` is a no-op while a fullscreen context is lost.** The build has `GLIDE_ALT_TAB`, and
+  `GR_BEGIN_NOFIFOCHECK` (fxglide.h) returns before the body when `!gc->windowed &&
+  *gc->lostContext`: the mode is not stored, and the ICD's `fxSetupCull` pushes only on a change, so
+  Glide keeps culling with the old mode. The same goes for every other state call built on that
+  macro. ICD 0.1.87's strips path therefore re-asserts `grCullMode` itself (first draw of each frame,
+  any context or mode change); the default path is unchanged.
+- **The VSA-100 setup unit, from 3dfx's C model (`H5/CSIM`, read for guidance only):** x/y are snapped
+  to 1/16 pixel by mantissa truncation (`sstCopyVertex`, SETUP.C ~736); area is computed on the three
+  vertex registers in ARRIVAL order, and a zero-area triangle is rejected whether culling is on or not;
+  culling XORs in the strip ping-pong bit unless the packet disables it (`sstTriangleSetup`, SETUP.C
+  ~440-500); gradients are computed "on UNSORTED vertices", i.e. the arrival order (SETUP.C ~546). A
+  strip vertex shifts v0<-v1, v1<-v2 and toggles ping-pong; a fan keeps v0 and does not toggle
+  (`SST_SDRAWTRICMD`, GO.C ~1059); a begin vertex resets the count and the bit (`SST_SBEGINTRICMD`,
+  GO.C ~1298). **Consequence:** the same triangle sent in another vertex order - a rotated window, or
+  a reflected one at strip parity 1 - can get different interpolants (depth, colour, s/t/w) in the
+  last bit. So `RETROGL_STRIPS=1` (strips, rotated windows) is measurement-only: Quake III's
+  `GL_EQUAL` dynamic-light pass over a subset of a surface can lose pixels. `=2` sends only windows
+  equal to the triangle as given, which is bit-identical.
+- **Measured on `.124` the same day, and dropped.** Quake III 1024x768x32 (dither off) on the V5
+  6000 with ICD 0.1.87 (`ae19269f`): 108.3 fps with the switch off, 106.6 with `RETROGL_STRIPS=2`
+  (exact fans) and 108.5 with `=1` (strips), against 0.1.86's 107.8 / 108.4. No gain, so no later
+  build carries it (retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1215/README.md:130` and
+  `opt_round1/`; `voodoo-cleanroom/README.md` §15.2). The Glide and setup-unit facts above are source
+  reading and still hold.
+- Where it was used: fork retro3dfx-gl branch `retro3dfx-strips` (7024674), `fxstrips.{h,c}`, which
+  the fork's master never took. The retro-agent half - the 0.1.87 CHANGELOG section and the tests
+  `tests/native/test_icd_strips.c` (a pessimistic model of this setup unit) and
+  `tests/python/test_icd_strips_source.py` - is not on retro-agent master either: it lives only on
+  the archived branch `archive/icd087-strips` (abb7393c). Master keeps the verdict above.
+
 ### 2026-12-15 - vcr-kmd + h5 Glide: the garbled Quake III colours PROVEN and FIXED on the V5 6000 - and the harness can now SEE what the monitor gets (clean-room lane, vcr-kmd + retro3dfx-glide)
 - **Seen, not inferred.** `vcrctl clut` read the colour table the DAC uses DURING Quake III
   (`Diag\ClutRead` = 1, the miniport's read-only kind). `vcrctl fbshot --clut` photographed the
