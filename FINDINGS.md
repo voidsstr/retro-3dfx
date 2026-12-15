@@ -14,6 +14,23 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (night) - V5 6000 (clean-room lane): a pixel-exact CPU hidden-geometry culler LOSES 4-20 % on a 2 GHz Athlon XP; forced FXT1 GAINS 9-31 % even without AA
+
+- **The ReinventFX-style culler, measured** (our h5 Glide `FX_GLIDE_HSR`, fork `retro3dfx-hsr`; a
+  32x32-tile depth grid; frames bit-identical on silicon): Serious Sam TFE `auto-demoMP0001`
+  75.0 -> 64.1 fps (level 2) / 60.3 (level 3); Quake III 1024x768x32 122.0 -> 117.5; Quake II
+  174.0 -> 166.1; Quake III 1600x1200 54.3 -> 54.4 (fill-bound: break-even). Its stats say why: only
+  **1.4-4 % of triangles are wholly hidden** (while ~20 % of PIXELS fail Z - partly hidden triangles
+  must still be drawn), and the test costs **0.8-2.7 ms a frame** - mostly recording occluders from
+  every drawn triangle, so testing only large triangles (level 1) drops ~0 % and costs nearly as much.
+  Do not expect CPU culling to pay on this box without AA; under AA the culler switches itself off.
+- **Forced FXT1 is the ReinventFX idea that pays** (ICD 0.1.92 `RETROGL_TEXCOMPRESS=force`): Quake II
+  174.3 -> 190.6 (1024x768x32), 88.5 -> 104.5 (1600x1200); Quake III 121.6 -> 134.8 and 54.3 -> 70.9 -
+  more than the game's own S3TC request gives, because force also compresses the lightmaps. Texture
+  bandwidth limits this card at high resolution even without AA. Cost: 32-35 dB PSNR, slightly blotchier
+  lightmaps.
+- **Evidence:** `retro-agent .../perf_1215/reinventfx/README.md` (verdict table), `.../forcefxt1/README.md`.
+
 ### 2026-12-15 (night) - Win98 DOS lane (W98BUILD, `.243`): a Win98 DOS box HAS EMS and a mouse, while real DOS on `.243` has no mouse - Master of Orion and Ultima Underworld leave real DOS, Pacific Strike stays for VCPI (retro-agent `stage_win9x_dos.py`, `win9x-dos.json`)
 
 - **Windows gives every DOS box EMS with no EMM386.** MEM /C in the w98dx7 clone on the fleet
