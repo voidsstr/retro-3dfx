@@ -14,6 +14,56 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (afternoon) - Voodoo 2 lane (`.243`, W98BUILD): Direct3D needs DirectX 7, and DirectSetup must never run from the share - four traps on the way (retro-agent DXCORE 2)
+- **The Voodoo 2's 3dfx 3.02.02 kit is a DirectX 7 driver.** Under Win98 SE's own 6.1a (4.06.03.0518)
+  its DirectDraw device reports `DDCAPS_NOHARDWARE` (caps 0x02000000, 0 video memory),
+  SetDisplayMode returns `DDERR_INVALIDMODE`, and Direct3D offers only RGB Emulation - on the REAL
+  `.243` (D3DPROBE) and in W98BUILD alike. With DirectX 7.0 (4.07.00.0700, the Quake III disc's
+  redist) the same probe sees caps 0x95408041, 12 MB, and **"Direct3D HAL"**. So "the DirectX
+  Half-Life needs on this box" is 7.0, not 6.1: HalfLife1's `requires.json` now asks for 4.07.00.0700
+  from `Games-Library\_redist\DirectX7`. The earlier "D3D cannot be proven in W98BUILD - an 86Box
+  gap" note was wrong about the cause (`~/.retro-fleet/era243/_findings/D3D-ON-VOODOO2-IN-W98BUILD.md`).
+- **DX7's DirectSetup cannot install from a UNC path.** From `\\192.168.1.122\...\_redist\DirectX7`
+  DXCORE 1 crashed inside the redist's own SETUPAPI.DLL and DX7's `DXSETUP /silent` returned at once;
+  the same files copied to `C:\DX7L` installed in ~50 s, in the VM and on `.243`. DXCORE 2 therefore
+  copies its folder to `%TEMP%\DXCORE.TMP\DIRECTX` when it is not on a fixed disk, runs the copy
+  with `/local` from inside it, and deletes it.
+- **Win98's network client + this NAS: a dropped read is not the end of a file, and a folder
+  listing open at that moment just ENDS.** Long SMB reads fail with error 55 (ERROR_DEV_NOT_EXIST)
+  mid-file - on `.243` in every GAMESYNC run and here mid-copy of DX 6.1's tree - and a
+  FindNextFile handle open across the drop returned ERROR_NO_MORE_FILES: the second rehearsal
+  copied **771 of 1,463 files and reported the copy complete**. Over this link a listing cannot tell
+  a short folder from a whole one. Fix: the host writes `DIRECTX\DXCORE.LST` (bytes + path per
+  file, an `end` line with count and total; `scripts/fleet/dxmanifest.py`), DXCORE copies exactly
+  that with resumable reads (reopen + seek, 6 tries), checks every size against the share and the
+  copy, and refuses a list with no `end` line. The validator fails a missing or stale list.
+- **DX 6.1's DSETUP32 finds its files only under a folder NAMED `DirectX`.** It tries
+  `<root>\DirectX`, then strips a trailing `\DirectX\` off the root and tries again, and otherwise
+  returns -8 (DSETUPERR_CANTFINDDIR) - `dsetup32.dll` 0x10002401-0x10002559, strings `DirectX`,
+  `\DirectX\`, `DIRECTX\`, `DRIVERS\`. The first manifest-checked copy sat flat in
+  `%TEMP%\DXCORE.TMP` and got exactly -8; with the folder keeping its name it installed 6.1
+  through GAMESYNC from the share (4.05.01.1998 -> 4.06.02.0436, two error-55 drops resumed,
+  nothing left in TEMP). DX7's redist is flat and has no such test (it installed from `C:\DX7L`),
+  but its DSETUP.DLL reads the current directory - so the child runs INSIDE the copy, which
+  satisfies both.
+- **A probe for `.243` must be built `-march=i586`.** A default i686 mingw build uses CMOV, which
+  the P54C does not have: D3DPROBE died with c000001d (illegal instruction) there. DXCORE is
+  built i586 and the test suite greps its disassembly for P6 instructions.
+- **Never PROCKILL a FAULTED Win9x process.** When DXCORE 1 crashed inside SETUPAPI.DLL in the
+  build VM (an illegal-operation dialog on screen), killing it with the agent's PROCKILL froze the
+  whole guest - most likely a held Win16Mutex - and the agent reset every connection. Close the
+  fault dialog instead (its OK button / UIKEY RETURN). A process that is merely spinning has been
+  killed safely (the Glide probe on `.243`, 2026-12-05).
+- **Proven end to end through GAMESYNC from the share, with the final DXCORE 2 (md5 e51a1791...,
+  11,776 bytes, a throwaway clone of W98BUILD):** a DX 6.1 test library took the box from 4.05.01.1998
+  to 4.06.02.0436 (1,463 files, 52,869,159 bytes, two error-55 drops resumed); after the restart a
+  DX 7 test library installed 4.07.00.0700 (9 files, 8,020,197 bytes - one drop 5.5 MB into
+  `directx.cab`, resumed), `HKLM\Software\Microsoft\DirectX\Version` read 4.07.00.0700 after the next
+  restart, and nothing was left in TEMP either time. Published to `_redist\DirectX61` and
+  `_redist\DirectX7` the same day, each with its DXCORE.LST (`dxmanifest.py check`: OK). `.243` got
+  7.0 from a local copy (`C:\DX7L`) before that, so its first sync after the power cycle should
+  install nothing - look for `dx_inst=0`.
+
 ### 2026-12-15 - EVERY Quake II "16-bit" run on the V5 6000 was a 32-bit render - on our ICD AND on AmigaMerlin's (clean-room lane + the AmigaMerlin rows already published)
 - **Quake II 3.20's ref_gl never asks the ICD for 16 bits.** It always requests `cColorBits=24`,
   `cDepthBits=32` (dwFlags 0x25); `gl_bitdepth 16` only changes the DESKTOP depth through
