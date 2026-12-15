@@ -459,6 +459,40 @@ it until a Voodoo card goes back in.
 - **Not proven elsewhere:** GTX 1650 start failures are also reported on Gen1-only G33/G41 boards, where there is nothing to retrain to, so this may not fix every Core 2-era board. The pre-trial research ranked a general Turing-on-Eaglelake start-up fragility above the link theory for that reason; on this box the one-variable trial outweighs it.
 - Fleetbook: `turing-on-intel-p43-pcie-gen1-lock` (driver/signing history: recipe 113).
 
+### 2026-12-15 - Our ICD never compressed a texture asked for through GL_ARB_texture_compression's GENERIC formats: Mesa's FX_TC_NAPALM block was compiled into no build (clean-room lane, MesaFX ICD 0.1.x)
+- **`#if FX_TC_NAPALM` with the macro defined nowhere is `#if 0`, silently.** Mesa's
+  `fxddtex.c` stores `GL_COMPRESSED_RGB[A]` as FXT1 on a Voodoo4/5 inside that block. No
+  Makefile, header or build script of `retro3dfx-gl` defines the macro, while `fxdd.c`
+  advertised `GL_ARB_texture_compression` on every Voodoo4/5 all along. So a game that asked
+  through the generic formats got uncompressed ARGB8888 texels while it believed it had
+  compression. Nothing in `C:\retrogl.log` said so, and every build up to 0.1.90 did it, the
+  deployed 0.1.89 (`d1bcbea3`) included.
+- **Who it hit:** Serious Sam TFE/TSE with the "Compressed" texture quality
+  (`tex_iNormalQuality` 3x) and the default "OpenGL wrapper" compression
+  (`ogl_iTextureCompressionType 1`, which asks `GL_COMPRESSED_RGB_ARB` /
+  `GL_COMPRESSED_RGBA_ARB` for textures of 64x64 and up, Croteam `Texture.cpp`). The staged
+  presets pick quality 0/11 and ask for nothing. id Tech 3 asks for SPECIFIC formats
+  (`GL_RGB4_S3TC`, DXT1/5), which the `FX_COMPRESS_S3TC_AS_FXT1_HACK` block (defined to 1)
+  does store as FXT1. That is the +6 % Quake III measured on `.124` (114.4/114.9 against
+  108.2).
+- **Fixed in ICD 0.1.91** (fork `retro3dfx-091` `841ae17` = 0.1.90's `d10bcc6` + the review
+  fixes `eda63f9`; built `ecfe084e`). 0.1.91 ran on `.124` on 2026-12-15 (Quake III, Quake II,
+  Serious Sam TSE, RtCW), but no run is known to have used Serious Sam's "Compressed" quality
+  (`.124`'s own saved setting was never checked), so the generic path itself has not been watched
+  on silicon. A second "0.1.89" build of the same fixes, `2358bd33`, never shipped (retro-agent
+  `voodoo-cleanroom/CHANGELOG.md:514-545`, the 0.1.91 section, whose hardware paragraph follows at
+  `:617`). The fix:
+  - the block's test runs at run time,
+    `fxMesa->type >= GR_SSTTYPE_Voodoo4 && target == GL_TEXTURE_2D` - the board test the
+    extensions are advertised under;
+  - every compressed request is counted in the log: stored as FXT1, kept uncompressed by
+    `RETROGL_TEXCOMPRESS=0`, or one FXT1 has no form for (generic
+    alpha/luminance/intensity, or 1D).
+- **Lesson:** a feature behind `#if SOME_MACRO` is dead until the build proves the macro is
+  defined. Grep the Makefiles and headers for the DEFINE, not the `#if`. Guard (retro-agent):
+  `tests/python/test_icd_texcompress_source.py` fails if `FX_TC_NAPALM` reappears in the code,
+  or if the run-time test drifts from the extensions' board test.
+
 ### 2026-12-15 - EVERY Quake II "16-bit" run on the V5 6000 was a 32-bit render - on our ICD AND on AmigaMerlin's (clean-room lane + the AmigaMerlin rows already published)
 - **Quake II 3.20's ref_gl never asks the ICD for 16 bits.** It always requests `cColorBits=24`,
   `cDepthBits=32` (dwFlags 0x25); `gl_bitdepth 16` only changes the DESKTOP depth through
