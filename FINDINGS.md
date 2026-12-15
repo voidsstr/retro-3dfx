@@ -30,6 +30,12 @@ it until a Voodoo card goes back in.
   Mode" (APPS.INF; answer No - Yes rewrites the shortcut), then PACIFIC.EXE prints "EMS driver
   is not VCPI compliant." It ships Origin's JEMM.OVL. Redirect a quitting game's stdout to a
   file to read it: the box closes before a frame shows it. Pacific Strike stays real DOS.
+- **The other four real-DOS flight sims refuse a DOS box too (measured the same night), so their
+  route is right:** Privateer and Righteous Fire (Origin's JEMM, after the same MS-DOS-mode prompt)
+  print "Protected mode driver is not responding to EMS function calls."; Jane's ATF and US Navy
+  Fighters check for Windows themselves - "... cannot run under Windows. Please exit Windows and run
+  ATF/MF again." ATF, USNF and Pacific Strike are mouse-driven, so on `.243` they wait for a mouse
+  in real DOS: a PS/2 mouse in its mouse port would give real DOS one (fleet roster).
 - **Real DOS on `.243` has no mouse**, so a mouse-driven real_dos title starts there and cannot be
   played. That includes Pacific Strike's menus (keyboard or gameport stick unmeasured).
 - **Driving a DOS game's mouse in 86Box through XTest:** 86Box measures each motion from the LAST
