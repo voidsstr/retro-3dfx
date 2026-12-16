@@ -499,8 +499,8 @@ chip count.
 
 The board itself is fine. Under AmigaMerlin, one VSA-100 costs 19.9, 19.8 and
 19.7 ms per megapixel across the three steps from 640×480 to 1600×1200, a
-fill-rate line straight to 1%. At 1024×768, 4-way SLI runs 2.66× faster than
-one chip on this board, at 16-bit. x86-secret published the same ratio for a
+fill-rate line straight to 1%. At 1024×768, 4-way SLI is 2.66× as fast as one
+chip on this board, at 16-bit. x86-secret published the same ratio for a
 real 6000 prototype, measured against a different card, a single-chip Voodoo 4
 4500, at 32-bit and maximum detail on an Athlon XP 2800+. A ratio taken within
 one article is the only figure that carries from one box to another, so it is
