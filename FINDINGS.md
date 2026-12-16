@@ -14,6 +14,13 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (afternoon) - dev host `.132`: with the RTX 5090 off the bus, the GDM greeter ending wedged systemd-logind holding the console lock; the journal died and no system service could start, while every fleet service kept running (host, not a driver lane)
+- **Trigger, 12:38:** the greeter's session ended, and its VT went back to text mode. fbcon rides on the dead card's fbdev: `/proc/fb` lists only `nvidia-drmdrmfb`, and `nvidia_drm fbdev` defaults to 1. So logind spins in `EvoCheckNotifier`, holding `console_sem`. This is the 09-28 signature 2 chain, but with no reboot involved.
+- **What it broke:** every `tty_open` queues behind logind: every PID 1 `systemd-executor` (comm `16`), the new greeter, `pgrep`, and `ps -o args`. journald died and cannot be restarted, `loginctl` times out, and the status wall froze. The evidence is in `/var/log/kern.log`, which rsyslog keeps writing after the journal stops: look for `blocked on a semaphore likely last held by task systemd-logind`.
+- **The user manager also stalled.** Every line it logs to the full journal socket waits out systemd's 10 s send timeout, so `systemctl --user` took 10-40 s and `host-duties.py` printed the running chat brain as DOWN. `systemd-analyze --user set-log-target null` (runtime only) made it answer in 0.0 s again. User units still start.
+- **Two code fixes in retro-agent:** `host-duties.py` now reads "could not ask" as `unknown`, not DOWN. The collector abandons a child that cannot die: `subprocess.run(timeout=)` kills an overrunning child and then waits for it with no limit, and a D-state child never dies.
+- **Recovery:** a cold power cycle, which also revives the card. Do not `sudo reboot`; it hangs on the same lock. Do not restart the greeter while the card reads `ff ff ff ff`. The full entry is in retro-agent `docs/host-issues-log.md` (2026-12-16 12:38:12). Candidate prevention, not applied: `nvidia-drm.fbdev=0`.
+
 ### 2026-12-16 (12:30) - Voodoo 2 lane: Kingpin, Rollcage and Forsaken run from a LIBRARY sync; a killed game keeps its sound playing (a looping DirectSound buffer, CD music from DT's drive); Win98's redirector wedged and the agent's DIRLIST reported the unreachable folder as EMPTY
 
 - **Kingpin, Rollcage and Forsaken, from a library sync** (a W98BUILD clone with DAEMON Tools 3.47, agent
