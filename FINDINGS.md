@@ -14,6 +14,36 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (evening) - V5 6000 (clean-room lane): a test that decides whether to run by looking for its OWN fix skips when the fix is reverted - gate on history; the 3dfx Control Panel's 1536-byte marker list overflows when three 0.1.94 ICD tracks merge; a vertex-only recorder cannot see a stale state
+- **A guard must not decide whether to run by looking for the fix it guards.** The 0.1.94 audit-fix
+  tests ran only where `t_array_api.c` contained `tnlc_realloc(` (so that they skipped on the 0.1.93
+  clone): with the fix reverted - the use-after-free back on the default path of every OpenGL process -
+  four test files gave 31 passed, 46 skipped, 0 failed. Gate on WHICH RELEASE the clone is instead:
+  `retro-agent/tests/python/icd_fork_history.py` asks the fork clone's git history (HEAD descends
+  from the fix commit, or a commit carries its subject line - a cherry-pick, a rebase, git's squash
+  message), so the same revert FAILS (3 failed + 38 errors). A squash given a NEW message is the one
+  landing it cannot recognise: add the landed commit to the helper. The same shape fits every
+  "skip on an older clone" gate in this suite.
+- **The 3dfx Control Panel keeps NO capability marker when its list overflows** (panel 2.3.0, the
+  published one: `CTL_CAPS_MAX` 1536 bytes, fail-closed) - every gated choice disappears with nothing
+  said. ICD tables, measured with the panel's own collector: 0.1.93 r10 1259 bytes (38 markers), the
+  0.1.94 reuse branch 1395, palette 1392, cube 1292; reuse + palette + cube MERGED 1561 - over;
+  compactfix + palette + cube 1425. Panel 2.4.0+ (`worktree-panel24`) holds 8192 and keeps what fit, but
+  is not published. Rule: land compactfix, or publish panel 2.4.x before an ICD with the union reaches a
+  box. `retro-agent/tests/python/test_icd_caps_fit_panel.py` runs the TRUE collector over the clone's
+  TRUE table (at a landing, the merged one) and fails the overflow.
+- **A recorder that hashes only vertices cannot prove a state change harmless.** The afternoon entry's
+  "0.1.94 sends the r10 release's stream with `RETROGL_DOT3=skip`" was the VERTEX stream: the fake
+  glide3x took every state call as a no-op, so a stale state left by a dropped draw could not show.
+  `glide3rec_gen.py` now also hashes the effective Glide state per draw (state calls per TMU, enables,
+  texture sources by format and LODs - not address -, palettes and fog by content). Result against r10:
+  the same everywhere except, with `RETROGL_DOT3=skip`, the palette at 170 of 2095 draws (r10 still
+  downloads the DROPPED paletted normal map's palette), none of which samples a palette - checked draw
+  by draw. Look at paletted surfaces after dropped bump passes in the `.124` captures.
+- **Rehearse a three-way landing before the lead does it**: merging reuse + palette + cube in a scratch
+  `git clone --shared` (the shared clone untouched) checked the merge notes and found the Wine runner
+  could not parse the cube track's longer `doom3 totals` line - fixed before it failed a real run.
+
 ### 2026-12-16 (afternoon) - V5 6000 (clean-room lane): Mesa 6.2's `_mesa_realloc` frees the old block when it FAILS - 0.1.93's compaction kept the freed pointer (fixed in 0.1.94); the clipper rewrites clip codes; transformed-vertex reuse measured no gain on `.124`
 - **`_mesa_realloc` (`main/imports.c`) frees the old block even when its malloc fails, and returns
   NULL.** A caller that keeps its pointer and size on NULL ("the grow failed, take the old path") is left
@@ -50,7 +80,7 @@ it until a Voodoo card goes back in.
 - **A vertex stream can be proven identical OFF the box**: a recording fake `glide3x.dll` under Wine
   (`retro-agent/voodoo-cleanroom/tools/glide3rec_gen.py`, `tnlreuse_wine.sh`, the probe `tnlreuse_probe.c`)
   captures every vertex the ICD hands Glide, so two ICD builds or two switch values compare bit for bit
-  with no card. 0.1.94 sends the 0.1.93 r10 release's stream with reuse unset, `RETROGL_DOT3=skip` included.
+  with no card. 0.1.94 sends the 0.1.93 r10 release's VERTEX stream with reuse unset, `RETROGL_DOT3=skip` included (the state: the evening entry above - this recorder hashed vertices only).
 
 ### 2026-12-16 (12:30) - Voodoo 2 lane: Kingpin, Rollcage and Forsaken run from a LIBRARY sync; a killed game keeps its sound playing (a looping DirectSound buffer, CD music from DT's drive); Win98's redirector wedged and the agent's DIRLIST reported the unreachable folder as EMPTY
 
