@@ -14,6 +14,39 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (small hours) - Voodoo 2 lane (W98BUILD clones): Tomb Raider II, Tomb Raider III and Dungeon Keeper Gold take the Voodoo 2's Direct3D under DirectX 7 - GOG's TR2 needs its winmm import back, TR3 a config naming the Voodoo, DK no disc at all; a fullscreen DirectDraw game can stall the Win9x agent (retro-agent `stage-win9x.py` TR2V/TR3V/DKV.BAT)
+- **GOG's Tomb Raider II does not start on Windows 98.** `Tomb2.exe` imports `sound.dll`, GOG's VC2008
+  winmm proxy (MP3 music), and Win98 refuses it: "expects a newer version of Windows". Every function
+  the exe takes from it is a winmm export, so the staged exe's import is renamed back to `WINMM.dll`
+  (5 bytes at 0x6B986): effects play, music does not. `TR2V.REG` names the Voodoo 2's DirectDraw device
+  (VOODOO2.INF's GUID, the one Mysteries of the Sith already uses) and 640x480x16 before every start.
+- **GOG's Tomb Raider III exits with no window and no message when `config.txt` names DD 0** - the
+  Cirrus. That file beside `tomb3.exe` IS the renderer choice; the tree carries the one the game wrote
+  after its own setup picked the Voodoo (DD 1, D3D 1, VM 2, MMX 0). The game rewrites it on exit, and it
+  still read DD 1 / D3D 1 / VM 2 after a run from the library copy.
+- **Dungeon Keeper Gold needs no disc.** Its CD test only looks for `INSTALL_PATH\LDATA\DKWIND00.DAT`:
+  with the disc's LDATA and LEVELS in the tree and `keeper.cfg` written with the folder's ABSOLUTE path
+  before every start, it plays (a relative `.\` passed the check before the intro and failed the one
+  after it). `Save\` ships empty and GAMESYNC copies files, never an empty folder, so the launcher makes
+  it. `keepd3d.exe -fps` divides by a zero frame time. `deepd3d.exe` (Deeper Dungeons) checks the CD's
+  volume label, so it gets no shortcut until a launcher mounts a disc for it.
+- **A fullscreen DirectDraw game can stall the single-threaded Win9x agent.** With DK's land map up, the
+  VM's agent stopped answering altogether - first while a WINLIST (WM_GETTEXT to DK's window) and a GDI
+  SCREENSHOT were in flight, then in a run that sent neither - so no click from the library copy ever
+  reached the level flag (level 1 was played from the hand-installed tree; the game files are
+  byte-identical). Most likely DK holds the Win16 lock (a DirectDraw surface lock) and the agent's USER
+  calls block behind it - unproven. While such a game is up, take frames from 86Box's own display
+  (`vmshot`), not from the agent, and give connects a long timeout (RetroConnection's default is 10 s).
+- **DK's menus follow the ABSOLUTE Windows cursor, but one `UICLICK` misses**: `UICLICK x y right` puts the
+  cursor there, then `UICLICK x y` clicks. On the land map the cursor starts at the centre (320,240),
+  moves by Windows-cursor DELTAS and is never drawn. The menu idles into an attract movie after 30-60 s;
+  Escape skips the credits.
+- **Library proof, 2026-12-15:** a test library rendered by the generator, GAMESYNC'd into the DirectX 7
+  clone (3 titles, 1705 files, 0 failed), each title started from its own desktop shortcut; published
+  with `stage-new-title.py` and placed after Starsiege in `_priority.txt`. None has run on `.243`
+  itself yet; its gate overrides for TR3 (133 MHz floor) and DK (150) are "run" lines under the 12-15
+  directive.
+
 ### 2026-12-15 (night) - `.145` DELL2-PC's black screen was the agent's 59 -> 60 Hz desktop "raise" - a label-only change that hung every later normal boot on the AMD driver; restored from Last Known Good; agent 1.104.2 refuses such raises and never measures a Safe Mode screen (fleet tooling, agent - no driver lane)
 - **Box:** `.145` DELL2-PC - Dell OptiPlex 390 (H61, BIOS A03), i5-2400, 8 GB, Windows 7 Pro x64; XFX RX 560 (1682:956D) on AMD Adrenalin 22.6.1, HP 2511 over HDMI. **Not the `.186` problem:** an AMD card (no `RMPcieLinkSpeed`), and its PCIe link read 5 GT/s x8 - correct for an x8 card in a Gen2 slot.
 - **Symptom:** every NORMAL boot since 2026-11-23 18:33 (3 of 3, warm and cold) reached kernel + services + network and then nothing: no console session, no logon attempt at all (no LSM 21, no Winlogon 7001, no Security 4624 type 2), no agent, black screen until the power button was held (Kernel-Power 41 PowerButtonTimestamps 11-23 20:36, 12-05 23:04, 12-15 18:19). Safe Mode logged on in 12 s.
