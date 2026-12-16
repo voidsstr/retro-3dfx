@@ -9,7 +9,7 @@ Two figures for the README's "Where this code came from" section:
   simulator), on the right what this project did with each part since the
   import commit 67a6aff: the ten 3dfx bugs fixed, every accelerator wait
   bounded, the registry flight recorder, Voodoo 5 6000 support, the SGL ICD
-  0.2.0-0.5.0, the XP packages, the Wine build, the regression gate, the
+  0.1.0-0.5.0, the XP packages, the Wine build, the regression gate, the
   per-chip tools.
 * r3-origin-files - how much of the archive changed: three counts and a bar
   chart of the vendor files that differ from the import, by area. Its table
@@ -311,18 +311,20 @@ def r3_origin():
              % t('archive-when'))
 
     # The rows, top to bottom: (archive title, archive detail, [our nodes]).
-    # Each of our nodes: (title, [detail lines], role, mono).
+    # Each of our nodes: (title, [detail lines], role, mono). Our work on 3dfx's
+    # driver code wears the vintage amber, as the same components do in r3-hero
+    # and r3-build; tooling, packaging and tests are neutral grey.
     rows = [
         ('arch-display', None, [
-            ('ours-bugs', ['ours-bugs-detail'], 'kernel', False),
-            ('ours-waits', ['ours-waits-detail'], 'kernel', False),
-            ('ours-recorder', ['ours-recorder-detail'], 'kernel', False)]),
+            ('ours-bugs', ['ours-bugs-detail'], 'vintage', False),
+            ('ours-waits', ['ours-waits-detail'], 'vintage', False),
+            ('ours-recorder', ['ours-recorder-detail'], 'vintage', False)]),
         ('arch-miniport', 'arch-miniport-detail', [
-            ('ours-v56k', ['ours-v56k-detail'], 'kernel', False)]),
+            ('ours-v56k', ['ours-v56k-detail'], 'vintage', False)]),
         ('arch-glide', 'arch-glide-detail', [
-            ('ours-glide', ['ours-glide-detail'], 'glide', False)]),
+            ('ours-glide', ['ours-glide-detail'], 'vintage', False)]),
         ('arch-icd', 'arch-icd-detail', [
-            ('ours-icd', ['ours-icd-detail', 'ours-icd-where'], 'icd', False)]),
+            ('ours-icd', ['ours-icd-detail', 'ours-icd-where'], 'vintage', False)]),
         ('arch-inf', 'arch-inf-detail', [
             ('ours-package', ['ours-package-detail'], 'neutral', False)]),
         ('arch-build', 'arch-build-detail', [
@@ -357,7 +359,10 @@ def r3_origin():
             left = f.node(L_NODE_X, ry, L_NODE_W, row_h, t(arch), t(arch + '-detail'),
                           role='vendor', wrap_detail=True)
         else:
-            left = f.node(L_NODE_X, ry, L_NODE_W, row_h, t(arch), [t(arch_detail)],
+            # a one-line archive node beside a two-line node of ours: pad its detail so
+            # both titles sit on one baseline (the kit centres each text block)
+            pad = len(ours[0][1]) - 1 if len(ours) == 1 else 0
+            left = f.node(L_NODE_X, ry, L_NODE_W, row_h, t(arch), [t(arch_detail)] + [''] * pad,
                           role='vendor')
         for (title, details, role, mono), top, h in zip(ours, tops, heights):
             node = f.node(R_NODE_X, top, R_NODE_W, h, t(title), [t(d) for d in details],
@@ -410,10 +415,10 @@ def r3_origin_files():
     cols = f.columns(3)
     f.stat(cols[0][0], TOP, F['stat-archive']['text'], 'in 3dfx’s archive, as imported',
            unit='files', w=cols[0][1], role='vendor')
-    f.stat(cols[1][0], TOP, str(len(files)), 'changed since: %d edited, %d added'
+    f.stat(cols[1][0], TOP, str(len(files)), '%d edited, %d added since the import'
            % (len(files) - n_new, n_new), unit='files', w=cols[1][1], role='vintage')
     f.stat(cols[2][0], TOP, str(len(D['bugs'])), 'in 3dfx’s own code, fixed here',
-           unit='bugs', w=cols[2][1], role='kernel')
+           unit='bugs', w=cols[2][1], role='vintage')
 
     areas = D['areas']
     f.hbar([a['label'] for a in areas], {'vintage': [counts[a['id']] for a in areas]},

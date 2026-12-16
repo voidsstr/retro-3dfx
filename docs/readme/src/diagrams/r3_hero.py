@@ -57,7 +57,7 @@ ROW_GAP = 36                          # between two rows of the stack (an unlabe
 MODE_GAP = 64                         # user mode to kernel mode: the divider and its labels
 BAND_GAP = 64                         # host band to box: the deploy edge and its pill
 
-SOURCE = ('Sources: CLAUDE.md, VINTAGE-FIXES.md, V56K-PLAN.md, toolchain-3dfx/ and the '
+SOURCE = ('Sources: CLAUDE.md, VINTAGE-FIXES.md, V56K-PLAN.md, V56K-SLI-FINDINGS.md, toolchain-3dfx/ and the '
           'driver source itself; the file, line and quote behind every label are in '
           'docs/readme/src/data/r3-hero.json.')
 

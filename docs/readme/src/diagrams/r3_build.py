@@ -209,7 +209,8 @@ def r3_build():
            label_at=(repo.cx + 8 + pill_width(cp_label) / 2, (repo.y2 + wine_y) / 2))
     for b in built:                              # one bus: the build tree fans out
         f.edge([tree.bottom, b.top], route='elbow')
-    f.edge([tools.bottom, (tools.cx, (tools.y2 + out_y) / 2)])   # the tools feed the bus
+    f.edge([tools.bottom, (tools.cx, (tools.y2 + out_y) / 2)], arrow=None)   # the tools
+    # T-join the bus; its arrowheads at the binaries carry the direction
     for b in built:
         f.edge([b.bottom, (b.cx, bar.y)])
     for s in ship:

@@ -174,7 +174,8 @@ def r3_tests():
               'hardware is still in the source,',
               'and every fixed file is identical',
               'in the repo and Wine build trees'],
-             'src_89', 'src_verified', 'src_sync', 'src_sync_why', 'src_wine_tree'))
+             'src_89', 'src_verified', 'src_sync', 'src_sync_why', 'src_wine_tree') + [''])
+    # (the empty line levels this card's title with its two five-line neighbours)
     art = (c('Built artifact', 'art_dll'),
            c(['3dfxvs.dll holds each fix marker',
               'and no old @50M/@100M one;',
@@ -210,8 +211,9 @@ def r3_tests():
 
     # ---- band B: after deploy + reboot, on the box --------------------------------
     run_b = (c('python3 tests/run_target_tests.py', 'tgt_usage'),
-             c(['on .143, a Voodoo 5 5500, through the retro agent;',
-                'about 2 min, on a fresh boot; exit 1 on any FAIL'],
+             c(['by default on .143, where the goldens were measured on a Voodoo 5 5500;',
+                'through the retro agent, about 2 min, on a fresh boot;',
+                'exit 1 on any FAIL'],
                'tgt_host', 'gold_measured', 'tgt_agent', 'tgt_2min', 'lab_fresh', 'tgt_exit'))
     run_g = (c('OpenGL golden gate', 'gl_session'),
              c(['D3D and GL share the mode-set',
@@ -345,8 +347,9 @@ def r3_tests():
              'gate_end', '#native_test', 'nat_host', 'nat_glide2', 'nat_mip', 'nat_texheap',
              'nat_both', 'nat_nocc', 'nat_sibling'))
     f.note(c('Exit 0: deploy, then reboot. After the reboot, on the box through the retro '
-             'agent, python3 tests/run_target_tests.py runs four phases on .143, a Voodoo 5 '
-             '5500, in about 2 minutes on a fresh boot, and exits 1 on any failure: 1, the '
+             'agent, python3 tests/run_target_tests.py runs four phases on the box it is given '
+             '(.143 by default, where the goldens were measured on its Voodoo 5 5500), in '
+             'about 2 minutes on a fresh boot, and exits 1 on any failure: 1, the '
              'driver is loaded - the desktop at full resolution, not the VGA fallback, and '
              "3dfxv5d.dll present; 2, the display driver's registry ring answers; 3, the D3D "
              "matrix - each d3dlab mode's mean RGB must sit within 12 per channel of its golden; "
