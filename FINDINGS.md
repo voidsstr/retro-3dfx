@@ -14,6 +14,27 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (midday) - V5 6000 (clean-room lane): ICD 0.1.93's DOOM 3 bump pass never sampled the bump map at the surface, and its normalisation cube was stored garbled - both fixed in 0.1.93 r10
+- **Found by an adversarial audit, not by the pictures** (40 findings confirmed, 5 refuted; record
+  `retro-agent/voodoo-cleanroom/docs/research/doom3-v5/audit-0.1.93.md`). The r1-r8 "bump mapping ON"
+  numbers (11.3 / 9.5 fps) and captures were taken on a lookup that read the normal map at the LIGHT
+  vector: a DOT3 draw has both GL units enabled, so `fxChooseVertexState` swapped the sources and unit
+  1's light vector reached ST0, which the single-TMU normal map samples. The relief I described from the
+  captures ("on the floor tiles") was the diffuse map's own seams. **Lesson: when a pass is emulated
+  with a consumed unit, the vertex EMIT must be told too** - teaching only the classifier and the
+  texture setup left the emit on the GL-enabled units.
+- **Mesa 6.2's `_mesa_texstore_rgba` is only correct for a 4-component BASE format.** It copies
+  `components(base)` bytes per texel of a temporary image it already expanded to four, so a GL_RGB8 face
+  stored with it is squashed into 3/4 of every row and the last quarter is never written (the release
+  build compiles its ASSERT out). DOOM 3's 32x32 normalisation cube is GL_RGB8 in every configuration;
+  the per-vertex light term read misplaced or uninitialised texels. Store into a 4-byte RGBA layout with
+  `_mesa_texformat_rgba8888_rev.StoreImage` (expands every colour base the GL way). **The source-text
+  tests passed for days because none of them stored a face** - the new test compiles the fork's own
+  Mesa texture store natively and runs the ICD's extracted functions over DOOM 3's cubes.
+- r10 on `.124` (one boot): bump ON 11.6 fps at 640x480 (r8 11.3), default maps 12.4 (12.1), the log
+  reads `cube objects classified 1 normalisation`, and the captures show the relief on the surfaces.
+  Fork master `26d6ee5`, DLL `def82204` (`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1215/doom3_093/`).
+
 ### 2026-12-16 (11:20) - Voodoo 2 lane: CDFIND9 works from the LIBRARY; CD audio plays from DAEMON Tools' drive in Win98; PROCKILL of a SafeDisc loader hangs the Win98 agent; one hard reset came back with no agent
 
 - **CDFIND9, from the library** (agent 1.105.1, the DX7 W98BUILD clone): a GAMESYNC of the published
