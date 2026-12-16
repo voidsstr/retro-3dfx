@@ -35,17 +35,25 @@ recreation, including 256 MB mode and 4-way SLI.
 > [`voodoo-cleanroom/`](https://github.com/voidsstr/retro-agent/blob/master/voodoo-cleanroom/README.md).
 > Numbers from the two lanes never share a table.
 
-**Contents:** [At a glance](#at-a-glance) ·
-[Where this code came from](#where-this-code-came-from) ·
-[The vintage stack](#the-vintage-stack) ·
-[Two lanes and a yardstick](#two-lanes-and-a-yardstick) ·
-[The hardware, dated](#the-hardware-dated) · [Fixes](#fixes) ·
-[Optimisations](#optimisations) · [Benchmarks](#benchmarks) ·
-[Building](#building) · [Testing](#testing) ·
-[Deploying and debugging](#deploying-and-debugging) ·
-[Status and known gaps](#status-and-known-gaps) ·
-[Documentation](#documentation) · [Repository layout](#repository-layout) ·
-[Licence and trademarks](#licence-and-trademarks)
+**Contents**
+
+- [At a glance](#at-a-glance)
+- [Where this code came from](#where-this-code-came-from): [what we changed](#what-we-changed)
+- [The vintage stack](#the-vintage-stack) · [Two lanes and a yardstick](#two-lanes-and-a-yardstick) ·
+  [The hardware, dated](#the-hardware-dated)
+- [Fixes](#fixes): [ten bugs in 3dfx's own code](#ten-bugs-in-3dfxs-own-code) ·
+  [hardening](#hardening-a-wedge-costs-a-frame-not-the-machine) ·
+  [bringing up the Voodoo 5 6000](#bringing-up-the-voodoo-5-6000) ·
+  [our own bugs](#our-own-bugs-in-the-same-ledger) ·
+  [the flight recorder](#the-flight-recorder) · [still open](#still-open)
+- [Optimisations](#optimisations)
+- [Benchmarks](#benchmarks): [Voodoo 5 5500, July 2026](#voodoo-5-5500-in-143-july-2026) ·
+  [one layer at a time](#voodoo-5-5500-in-143-2026-08-14-one-layer-at-a-time) ·
+  [Voodoo 5 6000, 256 MB and 4-way SLI](#voodoo-5-6000-in-133-2026-08-12-256-mb-mode-4-way-sli) ·
+  [against AmigaMerlin](#voodoo-5-6000-in-191-2026-09-04-against-amigamerlin)
+- [Building](#building) · [Testing](#testing) · [Deploying and debugging](#deploying-and-debugging)
+- [Status and known gaps](#status-and-known-gaps) · [Documentation](#documentation) ·
+  [Repository layout](#repository-layout) · [Licence and trademarks](#licence-and-trademarks)
 
 ## At a glance
 
