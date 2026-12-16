@@ -14,6 +14,37 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (11:20) - Voodoo 2 lane: CDFIND9 works from the LIBRARY; CD audio plays from DAEMON Tools' drive in Win98; PROCKILL of a SafeDisc loader hangs the Win98 agent; one hard reset came back with no agent
+
+- **CDFIND9, from the library** (agent 1.105.1, the DX7 W98BUILD clone): a GAMESYNC of the published
+  trees (3/3 titles, 0 failed files), then each shortcut run the way a double-click runs it.
+  `C:\RETRO_AGENT\CDFIND.TXT` read `CDFIND9 INCOMING: F: CD unit 01 after 0 s - E: Win98 SE, F: Incoming`
+  and `CDFIND9 MIDTOWN: F: CD unit 01 after 4 s - E: Win98 SE, F: MIDTOWN` - for Midtown it waited 4 s
+  for DAEMON Tools to present the NEW image, the job the old fixed wait did blind. `mci\cdaudio`
+  "Default Drive" read `00` before each run, `01` while the game ran and `00` after it, and both games
+  rendered on the Voodoo 2.
+- **CD audio from DT 3.47's drive is audible in Win98** (86Box, SB16): Incoming's track 2 played through
+  MCI measured RMS 1120-1905 in every second of a 61 s recording and of a 7 s re-check, against the
+  clone's idle floor of 234 - and 233-234 once the player was closed. Incoming's own MAIN MENU plays no
+  music (the floor, apart from a few menu sounds up to RMS 372), so a silent menu is not a CD-audio
+  fault.
+- **PROCKILL of a SafeDisc 1 loader hangs the Win9x agent.** Midtown runs as `midtown.icd` under its
+  `midtown.exe` loader. Ending a test with `PROCKILL` of `midtown.exe` left `midtown.icd` running but
+  hung, and the agent's log ENDS on that command - `CMD: "PROCKILL 4294733817"` and no reply frame:
+  `TerminateProcess` never returned, so the single-threaded multiplex agent answered nothing after it.
+  Ending the `.icd` from Ctrl+Alt+Del then crashed 86Box itself (SIGSEGV). **Never PROCKILL the loader -
+  end the `.icd` first** (the test driver does that now; it has not been re-run on a SafeDisc title yet).
+  Why `TerminateProcess` blocks there is unproven; an agent fix would run the kill on a worker thread
+  with a timeout. A player who quits from the game's menu never meets this.
+- **A hard reset once left the clone with no agent.** `AGENTRUN.BAT`'s log ended
+  `boot: starting the agent - minimized` and the agent wrote nothing at all - no log line, no process in
+  the Close Program list. Running `C:\RETRO_AGENT\AGENTRUN.BAT` from Start > Run started it, and the next
+  hard reset came back on its own. Cause not found. **If `.243` does not answer after its power cycle**, a
+  second restart, or that batch from Start > Run, is the first thing to try.
+- **`EXEC regedit /s` on Win9x returns before the merge lands**: COMMAND.COM does not wait for a Windows
+  program, so a `REGREAD` straight after it read the OLD value and the new one appeared seconds later.
+  Wait for it (`start /w`, as the launchers do) or read back until it changes.
+
 ### 2026-12-16 (10:20) - Voodoo 2 lane: a disc launcher must FIND its CD drive - DAEMON Tools' letter and MCI unit are per box (CDFIND9); requires.json notes repeated a paragraph; an exe's icon can be the publisher's logo; agent 1.105.1 live
 
 - **Agent 1.105.1 is published and live**: after a power cycle the DX7 W98BUILD clone's AGENTRUN.BAT
