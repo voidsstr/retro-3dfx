@@ -14,6 +14,34 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-15 (night) - Voodoo 2 lane (W98BUILD): Rainbow Six and Shogo take the Voodoo 2's Direct3D under DirectX 7 by themselves; Shogo needs no disc; two library generators undid each other's requires.json (retro-agent `stage-win9x.py` R6V.BAT / SHOGOV.BAT, `stage-fleetres.py`)
+- **Rainbow Six (GOG 1.04) and Shogo (LithTech 1, patch 2.2) pick the Voodoo 2 with nothing staged** for
+  the device. R6's first run wrote `UsePrimaryDisplay=FALSE`, `SoftwareOnly=FALSE`,
+  `VideoResolution=640x480`; Shogo's `autoexec.cfg` names no `carddesc` and `d3d.ren` (which enumerates
+  with `DirectDrawEnumerateExA`) took the V2 over the HAL-less Cirrus. The proof is the GDI capture at
+  the same moment as the 86Box frame: R6 held ONE colour (black), Shogo an empty LithTech window (5
+  colours), while the Voodoo output showed the Shooting Range / The Ambush. Frames:
+  `~/.retro-fleet/era243/{RainbowSix,Shogo}/proof-dx7/`.
+- **Shogo's CD check is in `Shogo.exe` alone**: `Client.exe` with the full `-rez` chain (last-wins, so
+  base archives first and SHOGOP4 last) played the first mission with NO disc mounted. The library had
+  `disc_mount` at TITLE level, which hid every Shogo shortcut on a box without a mounter - including
+  the XP direct-engine launcher, which never mounts anything. It is now on `Play Shogo.bat` only.
+- **If a LithTech 1 title ever takes the wrong card**, `+carddesc "<DirectDraw driver description>"` on
+  that launcher's command line picks it (the engine reads `carddesc`; `d3d.ren` says "Can't find
+  hardware device: %s" on a bad name). Never in the shared `autoexec.cfg`: the XP boxes read it too.
+- **Two generators owned one rule and undid each other - silently.** `stage-fleetres.py` SETS the XP
+  launcher rule of Jedi Knight and MotS whole; `stage-win9x.py` PATCHED `min_cpu_mhz` into it; and
+  `libmeta.merge_requires` stamps the caller's `requirements_version` unconditionally, so the
+  favourites rollout's library-wide `stage-fleetres.py` run at 19:04 put both files back to version 3
+  with no floor on the XP launchers. Only `test_the_share_is_what_the_generator_makes` noticed, one
+  suite run later. The floor now lives in the rule its owner sets, and
+  `test_no_launcher_rule_is_written_by_two_generators` fails on any rule or title key both write, and
+  on two versions for one title. **Before you `patch` a launcher's rule, check nobody `set`s it.**
+- **86Box SLiRP wedged on the second big sync again** (Shogo's 470 MB: error 53 after 25 files) - clean
+  SHUTDOWN, restart 86Box, resync (fleetbook #130). `md5tree.exe`, the XP build VM's tree hasher, dies
+  with an illegal operation on Win98 before writing a line: check a 9x copy by DIRLIST sizes, and
+  close a faulted 9x process's dialog (Enter on its Close), never PROCKILL it.
+
 ### 2026-12-15 (night) - V5 6000 (clean-room lane): a pixel-exact CPU hidden-geometry culler LOSES 4-20 % on a 2 GHz Athlon XP; forced FXT1 GAINS 9-31 % even without AA
 
 - **The ReinventFX-style culler, measured** (our h5 Glide `FX_GLIDE_HSR`, fork `retro3dfx-hsr`; a
