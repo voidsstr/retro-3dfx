@@ -14,6 +14,37 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (evening) - ICD 0.1.94 integration (clean-room lane, off-box): four tracks merge textually cleanly and still break three ways only the merge can; the Wine probes must draw DOOM 3's bump pass as DOOM 3 does
+- **Two tracks took the same drop-reason code.** The auditfix group (a DOT3 state `fxd3_state_served`
+  refuses) and the cube track (`FXD3_WHY_CF_NOTREADY`) both set `d3why` 4; merged, the first branch of
+  `fxRunPipeline`'s skip block that tested 4 counted one reason as the other in the totals line the
+  hardware plan reads. Auditfix's reason is now `FXD3_WHY_D3_UNSERVED` (7);
+  `retro-agent tests/python/test_icd094_merge_source.py` checks every reason has its own value and
+  counter, and fails on git's textual merge. Lesson: a per-track "next free code" is not free after a
+  merge - name the codes and test them as a set.
+- **A 22-argument log line nobody type-checks.** Three tracks added counters to the same `doom3 totals`
+  `rgl_log` call. `rgl_log` / `rgl_sync` (`fxrlog.h`) and the `rgl_log_x` / `rgl_sync_x` declarations are
+  now `format(printf, 1, 2)` - mingw maps it to msvcrt's `ms_printf` - so `-Wall` checks every call; the
+  merged tree had no mismatch, the object code is identical with and without the attribute (`objdump -d`
+  of the seven files), and a dropped argument is reported.
+- **A harness that links with `--unresolved-symbols=ignore-all` turns a new global into SIGSEGV.** The
+  cube track's real-driver harness compiles the true `fxddtex.c`/`fxdd.c`/`fxtris.c` and ignores what it
+  does not define; the merged files reference the palette track's `fxd3p_gen` and the auditfix counters
+  (defined in `fxsetup.c`, not compiled), so each was address 0 and the first `fxDDTexDel` died - 38 of 39
+  checks silently never ran (the test reported them as failures only because it counts its own lines).
+  The harness now defines them.
+- **The vertex-mode DOT3 gate drops the Wine probes' bump passes.** After the merge, `d3pal_wine.sh` and
+  `tnlreuse_wine.sh` failed: every vertex-mode DOT3 draw of both probes was dropped ("24 dropped (a
+  unit-0 env, colour mask or lighting the emulation does not reproduce)"). Correct: the vertex mode is
+  right only with no R, G or B written (the palette holds half a ratio only the alpha combine doubles),
+  and the probes wrote RGBA. DOOM 3's ARB-path bump pass writes alpha alone (`GLS_COLORMASK`) under a
+  white colour; the probes now do too, and all three harnesses PASS on the merged build `be8b587e`
+  against r10. A probe of a gated path must state the gate's inputs.
+- **Panel 2.3.0 cannot carry 0.1.94's capability list**: 47 markers, 1,561 bytes, against its 1,536 - it
+  then offers no gated choice at all. Panel 2.4.x (8,192) first. Details: `retro-agent
+  voodoo-cleanroom/docs/research/doom3-v5/impl-icd094.md`.
+
+
 ### 2026-12-16 (evening) - V5 6000 (clean-room lane): no framebuffer read shows the 4-chip AA picture - at cfg 7/8 glReadPixels is chip 0's RAW sample, cfg 6's read is the one hardware merge a read sees, and Glide's only software combine zeroes READ_EN (retro-agent `voodoo-cleanroom/docs/research/doom3-v5/impl-aafscan.md`, glide fork `retro3dfx-aafscan`)
 - **"Glide's AA read-back combines the samples in software" is WRONG for our stack.** Our ICD's
   glReadPixels (`fxDDReadPixels8888`) takes `grLfbLock(READ_ONLY, BACK, ANY, UPPER_LEFT)` and copies;
