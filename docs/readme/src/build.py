@@ -47,6 +47,7 @@ and verbatim quote it came from - see STYLE.md):
 from __future__ import annotations
 
 import argparse
+import bisect
 import importlib.util
 import json
 import os
@@ -131,8 +132,37 @@ def rows_of(name, key='rows', **where):
     return require_provenance(out, name)
 
 
+DRIFT = []   # (file, cited line, line the quote is at now) - filled by verify_quote
+
+
+def _norm(text):
+    return ' '.join(str(text).split())
+
+
+def _locate(lines, quote):
+    """1-based line where `quote` (whitespace-normalised, may span lines) starts, or None."""
+    q = _norm(quote)
+    starts, parts, pos = [], [], 0
+    for line in lines:
+        n = _norm(line)
+        starts.append(pos)
+        parts.append(n)
+        pos += len(n) + 1
+    at = ' '.join(parts).find(q)
+    if at < 0:
+        return None
+    return bisect.bisect_right(starts, at)
+
+
 def verify_quote(row, roots=None, slack=3):
-    """True when the row's quote occurs in its file within `slack` lines of `line`.
+    """True when the row's quote occurs in its file.
+
+    The fast path checks `slack` lines around the cited `line`. Docs this
+    README cites are edited all the time (newest-first logs, resume points),
+    so a quote that has MOVED is still accepted: it is found anywhere in the
+    file, recorded in DRIFT and reported by the build (`--fix-lines`
+    rewrites the cited lines). A quote that is no longer in the file at all
+    fails - that is the signal that the fact behind it changed.
 
     `file` is resolved against each of `roots` (default: the repository and
     its parent directory, where the sibling repositories live).
@@ -145,9 +175,57 @@ def verify_quote(row, roots=None, slack=3):
             with open(path, encoding='utf-8', errors='replace') as fh:
                 lines = fh.read().split('\n')
             lo, hi = max(0, line - 1 - slack), min(len(lines), line + slack)
-            window = ' '.join(' '.join(lines[lo:hi]).split())
-            return ' '.join(str(quote).split()) in window
+            if _norm(quote) in _norm(' '.join(lines[lo:hi])):
+                return True
+            now = _locate(lines, quote)
+            if now is None:
+                return False
+            DRIFT.append((f, line, now))
+            return True
     return False
+
+
+def _provenance_dicts(obj):
+    """Every dict in a data document that carries {file, line, quote}."""
+    if isinstance(obj, dict):
+        if 'file' in obj and 'line' in obj and 'quote' in obj:
+            yield obj
+        for v in obj.values():
+            yield from _provenance_dicts(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _provenance_dicts(v)
+
+
+def fix_lines(roots=None):
+    """Rewrite each data/*.json citation's `line` to where its quote is now; returns the count."""
+    roots = roots or [REPO, os.path.dirname(REPO)]
+    changed = 0
+    for name in sorted(os.listdir(DATA_DIR)) if os.path.isdir(DATA_DIR) else []:
+        if not name.endswith('.json'):
+            continue
+        path = os.path.join(DATA_DIR, name)
+        raw = _read(path)
+        doc = json.loads(raw)
+        n = 0
+        for d in _provenance_dicts(doc):
+            for root in roots:
+                src = os.path.join(root, d['file'])
+                if os.path.exists(src):
+                    with open(src, encoding='utf-8', errors='replace') as fh:
+                        now = _locate(fh.read().split('\n'), d['quote'])
+                    if now is not None and now != d['line']:
+                        d['line'] = now
+                        n += 1
+                    break
+        if n:
+            indent = 2
+            m = re.match(r'[\[{]\r?\n( +)', raw)
+            if m:
+                indent = len(m.group(1))
+            _write(path, json.dumps(doc, indent=indent, ensure_ascii=False) + '\n')
+            changed += n
+    return changed
 
 
 # --------------------------------------------------------------------------
@@ -401,7 +479,11 @@ def run(argv=None):
                     help='write nothing; exit 1 listing every stale figure or block')
     ap.add_argument('--only', nargs='+', metavar='NAME',
                     help='build only these modules / figures / blocks')
+    ap.add_argument('--fix-lines', action='store_true',
+                    help='rewrite data/*.json citations whose quote moved to its current line, then build')
     args = ap.parse_args(argv)
+    if args.fix_lines:
+        print('fix-lines: %d citation line(s) updated' % fix_lines())
     try:
         figures, blocks, full = collect(args.only)
     except BuildError as e:
@@ -465,6 +547,12 @@ def run(argv=None):
         if not args.check and changed:
             _write(README, new_readme)
             notes.append('updated README.md blocks: %s' % ', '.join(changed))
+    if DRIFT:
+        moved = sorted(set(DRIFT))
+        notes.append('note: %d cited line(s) moved (the quotes are still in their files; '
+                     'python3 docs/readme/src/build.py --fix-lines updates them): %s'
+                     % (len(moved), ', '.join('%s:%d->%d' % m for m in moved[:12])
+                        + (' ...' if len(moved) > 12 else '')))
     for n in notes:
         print(n)
     for e in errors:
