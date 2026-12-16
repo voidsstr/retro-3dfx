@@ -31,8 +31,8 @@ it until a Voodoo card goes back in.
   cube track's real-driver harness compiles the true `fxddtex.c`/`fxdd.c`/`fxtris.c` and ignores what it
   does not define; the merged files reference the palette track's `fxd3p_gen` and the auditfix counters
   (defined in `fxsetup.c`, not compiled), so each was address 0 and the first `fxDDTexDel` died - 38 of 39
-  checks silently never ran (the test reported them as failures only because it counts its own lines).
-  The harness now defines them.
+  checks never ran. The test caught it only because it requires every check's own line; a harness that
+  counted failures alone would have passed. The harness now defines them.
 - **The vertex-mode DOT3 gate drops the Wine probes' bump passes.** After the merge, `d3pal_wine.sh` and
   `tnlreuse_wine.sh` failed: every vertex-mode DOT3 draw of both probes was dropped ("24 dropped (a
   unit-0 env, colour mask or lighting the emulation does not reproduce)"). Correct: the vertex mode is
