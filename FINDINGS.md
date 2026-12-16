@@ -58,6 +58,43 @@ it until a Voodoo card goes back in.
 - **Still open on the box - and REPRODUCED the same evening:** Halo was started at 22:19 and ~30 s later the box reset by itself (Kernel-Power 41, BugcheckCode 0, PowerButtonTimestamp 0, no dump, no WHEA) - the signature of both 11-13 resets. That is a power/hardware fault under 3D load, separate from the boot hang (the recovery boot came up fine on the AMD driver). The card wants a 6-pin + 400 W; the OptiPlex 390 PSU is 265 W with no PCIe lead - read the PSU label and check what feeds the 6-pin; a 400-450 W PSU with a native 6-pin is the likely cure. Also unexplained: a 67-minute pre-kernel stall after the 11-23 18:33 restart.
 - Fleetbook: `agent-refresh-relabel-59-60-hangs-amd-win7-boot` (#133).
 
+### 2026-12-15 (late night) - V5 6000 (clean-room lane): the STOCK DOOM 3 runs on our ICD 0.1.93 - the VSA-100's palette lookup IS the dot product; retail 1.3 uses two-sided stencil; an extension block hid in an `#if 0`
+- **DOT3 in one pass on a card with no dot product.** The combiners work per channel (nothing sums R+G+B),
+  but a PALETTED texture's lookup is a function of the texel: with `image_useNormalCompression 1` DOOM 3
+  sends every normal map as 8-bit indices into one shared normal palette, so replacing that palette for
+  each draw by `clamp(4(N_i - .5).(L - .5))` - GL's own DOT3 on each palette normal and the cube texel at
+  the draw's mean light direction - in the palette's ALPHA (ARGB 6666) makes the TMU compute the dot
+  product. 256 dot products + ~1 KB of palette per draw; exact for ambient light. On `.124` the bump pass
+  costs 9 % at 640x480 (13.3 -> 12.1 fps). Glide maps `P_8` to `P_8_RGBA` at `grTexSource` from the
+  CURRENT table type, so the 6666 palette must be downloaded before the bump texture is sourced - and our
+  state shadow's `grTexSource` key has no table type, so it must be invalidated on a type change.
+- **One light direction per draw cannot light a skinned model.** DOOM 3's per-vertex light vectors are
+  in each vertex's own tangent frame; on a curved model (the player's hand and weapon) their mean is short
+  and points nowhere, and the per-draw palette rendered them BLACK. The default `RETROGL_DOT3=vertex`
+  puts the flat normal's term per VERTEX in the iterated alpha and only the bump detail - each normal's
+  ratio to the flat term, halved, the combine doubling it - in the palette; a draw whose vectors disagree
+  gets a flat palette. The hand is lit again (`doom3_093/shots/r6_bump_vertex_*`). Release r8 on `.124`:
+  13.2 fps (640x480) with the bump pass skipped, 11.3 with full bump mapping, 12.1 with DOOM 3's default
+  normal maps (per-vertex lighting alone); 0.1.92 needed a patched exe for 12.7 with no bump pass.
+- **Retail DOOM 3 1.3 DOES use `GL_EXT_stencil_two_side`** (`r_useTwoSidedStencil`, "Using two sided
+  stencil"); the 2011 GPL source does not - it replaced that code with the patent work-around. Do not
+  reason about the retail renderer from the GPL source. Emulated by transforming each volume ONCE and
+  walking it twice (Mesa's multipass hook): back faces with the back stencil state, front faces with the
+  front, the card culling the other facing each time - exact because wrap ops commute. +3.1 % / +3.4 %.
+- **Mesa 6.2's stencil hooks keep whichever face was set LAST.** `fxDDStencilOp` stored the call's
+  arguments into one state; with `glActiveStencilFaceEXT` DOOM 3 sets BACK then FRONT. Read
+  `ctx->Stencil.*[face]` when validating, and clear with the FRONT write mask.
+- **The first build advertised nothing**: the extension block landed inside `fxDDInitExtensions`' `#if 0`
+  (`EXT_cull_vertex`) region. `C:\retrogl.log` said the process "GETS the emulated extensions" (the
+  switch decision) while DOOM 3 printed `GL_ARB_texture_cube_map not found` - check the GAME's own
+  extension report, not the driver's statement of intent. The source test now strips `#if 0` first.
+- **`glDrawElements` compaction measured nothing** (13.3 / 13.3 fps) although it took 1.8 M draws a run
+  off Mesa's per-index loopback: Mesa's own range path already covered most of DOOM 3's draws. Measure
+  the path counts before sizing a T&L lever from a profile.
+- `C:\retrogl.log` holds ONE process: a round's per-cell ICD totals are lost unless fetched per run.
+- Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1215/doom3_093/`; research
+  `voodoo-cleanroom/docs/research/doom3-v5/`; CHANGELOG 0.1.93.
+
 ### 2026-12-15 (night) - Voodoo 2 lane (W98BUILD): Rainbow Six and Shogo take the Voodoo 2's Direct3D under DirectX 7 by themselves; Shogo needs no disc; two library generators undid each other's requires.json (retro-agent `stage-win9x.py` R6V.BAT / SHOGOV.BAT, `stage-fleetres.py`)
 - **Rainbow Six (GOG 1.04) and Shogo (LithTech 1, patch 2.2) pick the Voodoo 2 with nothing staged** for
   the device. R6's first run wrote `UsePrimaryDisplay=FALSE`, `SoftwareOnly=FALSE`,
