@@ -14,6 +14,60 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (10:20) - Voodoo 2 lane: a disc launcher must FIND its CD drive - DAEMON Tools' letter and MCI unit are per box (CDFIND9); requires.json notes repeated a paragraph; an exe's icon can be the publisher's logo; agent 1.105.1 live
+
+- **Agent 1.105.1 is published and live**: after a power cycle the DX7 W98BUILD clone's AGENTRUN.BAT
+  pulled it (`agent.ver` 1.105.1) and `HWPROFILE` reported `disc_mount:true`, evidence
+  `Enum\Root\d347bus` - the fix in the 02:00 entry reaches every Win9x box on its next boot.
+- **Never hard-code where DAEMON Tools mounts.** DT 3.47 takes the first free letter when it is
+  INSTALLED, and MCI cdaudio's "Default Drive" is the drive's INDEX among the CD-ROM drives in letter
+  order, EMPTY drives included (Kingpin's A/B: empty ATAPI at E:, DT at F: - unit 0 refuses, 1 runs).
+  The launchers carried the build VM's F: / unit 1 - on .243 a guess, and a wrong letter costs the game,
+  a wrong unit its disc check or music. `retro-agent/agent/tools/cdfind9.c` (5.6 KB, no CRT, i586):
+  `CDFIND9.EXE <label> <out.bat> [seconds]` waits for the drive whose VOLUME LABEL is the disc's and
+  writes `set CDDRV=F` / `set CDUNIT=01` for the launcher to CALL; the stale answer is deleted first,
+  every run logs each CD drive's label to `C:\RETRO_AGENT\CDFIND.TXT`, and the launcher prints
+  `*** DISC <LABEL> NOT FOUND ***` when nothing matched. It also replaces the fixed 5 s wait after
+  `DAEMON.EXE -mount`. Measured: `CDFIND9 Incoming: F: CD unit 01 after 0 s - E: Win98 SE, F: Incoming`.
+  Incoming and Midtown Madness are republished with it; Kingpin, Rollcage and Forsaken (labels KINGPIN,
+  ROLLCAGE, FORSAKEN) are being staged with it.
+- **requires.json notes repeated their first paragraph** (Incoming, Re-Volt, Midtown Madness, DK Gold,
+  both Tomb Raiders; the LAN-party curator saw it at char ~700): `libmeta.merge_requires` appended a note
+  unless it was ALREADY a substring, so a writer that EXTENDED its own note appended the whole new note
+  after the old one. Fixed at the generator (grow in place / drop the older copy / refuse), republished.
+- **An exe's icon resource can be the PUBLISHER'S logo**: Incoming's is Rage Software's red logo, and the
+  shortcut wore it. Look at an icon before using it; INCALIEN.ICO is derived at staging time from the
+  game's own hull texture.
+- **86Box SLiRP to the NAS dropped mid-file**: a GAMESYNC of Midtown's 91 MB `core.ar` into the clone got
+  error 55 at 34 MB, then error 53 on EVERY open (listings, the gate verdicts) for four RESET+START passes
+  over ~6 minutes. A VM power cycle brought the share back (AGENTRUN mapped W: and read the .ver). Big
+  titles into a W98BUILD clone may need more than one pass.
+
+### 2026-12-16 (02:00) - Voodoo 2 lane: on Windows 98 the agent could not see DAEMON Tools at all - a WDM driver has no service key there, so every Win9x disc launcher's icon was withheld; Incoming, Re-Volt and Midtown Madness staged from the library (retro-agent agent 1.105.1, `stage-win9x.py` INCOMV/REVOLTV/MIDTOWNV.BAT)
+
+- **DAEMON Tools 3.47 on Win98 SE leaves no `Services\d347bus` and no `SOFTWARE\DT Soft` key** - the
+  two things `hwprofile.c caps_detect()` looked for. NTKERN loads a WDM driver from the device's
+  CLASS key, and a driver installed on its own is a ROOT-ENUMERATED device:
+  `HKLM\Enum\Root\d347bus\0000` (HardwareID `D347BUS`), driver `Class\System\0020` =
+  `NTMPDriver d347bus.sys`, DriverVersion 3.47.0.0. Measured in a W98BUILD clone where DT was
+  mounting discs fine. Result: `HWPROFILE disc_mount:false`, and GAMESYNC logged
+  `SHORTCUT SUPPRESSED ... needs disc_mount` - on .243 that hides all seven live Win9x disc
+  launchers (Motorhead, NFS II SE, POD Gold, Starsiege, Incoming, Re-Volt, Midtown Madness) even
+  after DT is installed. Agent 1.105.1 also probes `HKLM\Enum\Root\<hardware id>` over the same
+  driver names; proven with a test build in the clone (`disc_mount:true`, evidence
+  `Enum\Root\d347bus`, GAMESYNC made all three new shortcuts with no stand-in key).
+- **DT disguises itself on Win98**: the bus device's DeviceDesc is "PnP BIOS Extension", its
+  virtual drive "GENERIC DVD-ROM" - copy protection looks for "DAEMON". Detect by hardware id.
+- **Incoming / Re-Volt / Midtown Madness on the Voodoo 2 (DirectX 7)**, each mounting its own
+  image (`_DISC\*.CUE`) with DT 3.47: Incoming and Midtown point `mci\cdaudio` Default Drive at
+  DT's unit (1) for the run - their disc check / CD music use MCI; Re-Volt needs `-device 1`
+  (device 0, the Cirrus, stops at "No Zbuffer"); Midtown is SafeDisc 1 off the image. 23-32 fps
+  in-game (Incoming), 28-48 (Re-Volt), 26.6 (Midtown) on the P166. **DT's drive needs Auto insert
+  notification OFF**: Midtown's disc autorun holds `MidtownMadnessMutex` and the game then says it
+  is already running. Library proof: GAMESYNC 0 failed files, each shortcut menu -> play -> desktop.
+- **Midtown Madness defaults to MOUSE controls** (steer on mouse X, throttle on the left button);
+  the arrow keys do nothing until the keyboard is chosen in its options.
+
 ### 2026-12-16 (small hours) - Voodoo 2 lane (W98BUILD clones): Tomb Raider II, Tomb Raider III and Dungeon Keeper Gold take the Voodoo 2's Direct3D under DirectX 7 - GOG's TR2 needs its winmm import back, TR3 a config naming the Voodoo, DK no disc at all; a fullscreen DirectDraw game can stall the Win9x agent (retro-agent `stage-win9x.py` TR2V/TR3V/DKV.BAT)
 - **GOG's Tomb Raider II does not start on Windows 98.** `Tomb2.exe` imports `sound.dll`, GOG's VC2008
   winmm proxy (MP3 music), and Win98 refuses it: "expects a newer version of Windows". Every function
