@@ -14,6 +14,42 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (12:30) - Voodoo 2 lane: Kingpin, Rollcage and Forsaken run from a LIBRARY sync; a killed game keeps its sound playing (a looping DirectSound buffer, CD music from DT's drive); Win98's redirector wedged and the agent's DIRLIST reported the unreachable folder as EMPTY
+
+- **Kingpin, Rollcage and Forsaken, from a library sync** (a W98BUILD clone with DAEMON Tools 3.47, agent
+  1.105.1): the three trees in a test library - GAMESYNC 3/3 titles, 9,464 files, 0 failed - then each
+  desktop shortcut run the way a double-click runs it. CDFIND9 found KINGPIN, ROLLCAGE and FORSAKEN at F:
+  within 4 s. Kingpin (3dfx MiniGL) reached its title and main menu, and Forsaken (Direct3D, `-dev1`) its
+  Probe logo and 3D main menu, with `mci\cdaudio` "Default Drive" `01` during both runs and `00` after.
+  Rollcage (Glide) went through its own launcher dialog (Return = Play), menus and driver select into a
+  League race with the lap clock running, its launcher having written `Installer\Source` = `F:\DISK1\`.
+- **Forsaken's CD music plays from the mounted image, and outlives the game**: it was playing at the main
+  menu by 75 s (RMS 1170-3770 against the clone's idle floor of 234) and kept playing after the game was
+  killed - DT's virtual drive plays a track by itself, like a real drive - until `DAEMON.EXE -unmount 0`,
+  which dropped it to the floor at once. A disc game that crashes or is killed on `.243` can leave its
+  music playing until the next mount.
+- **A killed game can also leave its DirectSound buffer LOOPING on the SB16**: after a PROCKILL of
+  Rollcage the clone played a steady tone (RMS ~1660, ~655 Hz) for as long as anyone listened, and any
+  wave playback (`SNDREC32 /play /close DING.WAV`) reset the device. So a harness that records audio needs
+  BOTH resets between titles - a wave playback and an unmount - or the next title "has sound" that is not
+  its own. (`SNDREC32 /close` leaves its window open on Win98, too.)
+- **Win98's SMB redirector wedged while the dev host was out of memory** (swap 8,186 of 8,191 MB; a
+  background job was reaped for memory): in the DX7 clone every UNC path then failed with error 53 ("The
+  computer name specified in the network path cannot be located"), `net use` showed the share mapping
+  Disconnected, and GAMESYNC refused six runs in a row with `NOT SYNCING: the published gate verdicts could
+  not be read (error 53)`. The other clone's DIRLIST of a share folder timed out at the same time. The NAS
+  was fine: it answered this host over SMB1 on 445 AND as a NetBIOS session on 139, the port Win98 uses.
+  A guest REBOOT cleared it (`net view` listed the shares 49 s after). Why it wedged is unproven (likely
+  the host stall dropped the sessions). **On `.243` that GAMESYNC message can mean the box has lost the
+  server, not that the verdict file is bad - run `net view \\192.168.1.122` before anything else.**
+- **DIRLIST reports an unreachable folder as an EMPTY one**: `agent/src/files.c` answers `[]` with a
+  success status whenever `FindFirstFileA` fails - unreachable server, missing folder or access denied -
+  and logs no error code. During the wedge, DIRLIST of a library holding three titles answered `[]`.
+  Recommendation, not done (every DIRLIST caller must be checked first): answer an error naming
+  `GetLastError()` for anything but an empty match.
+- Tooling note: the agent keeps ONE rolled log, `agent.log.1` (`agent/src/log.c`), so a check for "this
+  boot's start line" that reads only `agent.log` goes blind on a box that has been up long enough.
+
 ### 2026-12-16 (midday) - V5 6000 (clean-room lane): ICD 0.1.93's DOOM 3 bump pass never sampled the bump map at the surface, and its normalisation cube was stored garbled - both fixed in 0.1.93 r10
 - **Found by an adversarial audit, not by the pictures** (40 findings confirmed, 5 refuted; record
   `retro-agent/voodoo-cleanroom/docs/research/doom3-v5/audit-0.1.93.md`). The r1-r8 "bump mapping ON"
