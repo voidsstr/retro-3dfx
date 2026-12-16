@@ -14,6 +14,35 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (night) - ICD 0.1.94 final review (clean-room lane, off-box): a deferred drawer under a per-primitive state, an edge order by index, a render-start decision that sees the previous draw, and two guards that could not fail
+- **A binner that draws LATER draws under whatever raster state is current THEN.** `RETROGL_CUBEMAP=face`
+  bins a draw's triangles and drew them at the render finish; the auditfix group made the cull mode and
+  depth bias per raster primitive (culling and the bias for triangles only). Mesa batches consecutive
+  glBegin/glEnd pairs - and display lists - into ONE vertex buffer, so `[GL_TRIANGLES, GL_LINES]` drew
+  every binned triangle unculled at bias 0, and under GL_EQUAL a split piece after the line lost its
+  relax. The integration note had called the pair "sound" on the premise that the finish follows the
+  triangle level - nothing had drawn a mixed buffer through it. Fix: draw the bins when the raster
+  primitive LEAVES GL_TRIANGLES (`fxcube.c fxcfLeaveTriangles`, counted). Lesson: anything deferred
+  must be flushed at every state change that its contents depend on, not only at the end - and a
+  "found sound" needs a run, not an argument (the host harness that ran it showed the defect at once).
+- **An order picked by element index is not a property of the geometry.** The binner cut a shared edge
+  from its lower-INDEX end so two triangles agreed bit for bit - true only when both index the same
+  vertices; glDrawArrays, immediate mode, the compaction's gather chunks and two draws give separate
+  copies (t against 1 - t: 146,072 mismatched points over 49,270 in the test). Order by the VALUES
+  (`fxcube.h fxcf_first`: the bits as unsigned - no float compare, so -0, NaN and -ffast-math are safe).
+- **A decision taken at `Render.Start` sees the PREVIOUS draw's raster class.** Mesa calls Render.Start
+  before the first PrimitiveNotify, so `fxs2Begin` programmed (and counted) the class the last draw
+  ended with: a triangles-only split after lines counted a point/line run that never happened - the
+  auditfix probe read 8 for 4, in the very log the .124 plan's "0 point/line run(s)" criterion reads.
+  Read the buffer's first primitive (`fxs2_first_class`); `GL_NONE` is `GL_POINTS` (0), so "none" is -1.
+- **Two guards that could not fail.** The merge guard checked distinct codes, distinct counters and
+  conversions = arguments - two counters trading places passed it (pin each label to its argument);
+  and it decided whether to run by finding the name its first check guards, else read the SHARED clone
+  - a tree that lost the fix passed by reading another tree (gate on git history, choose the tree by
+  existence). Both shown by running the old test on mutated trees. Details: `retro-agent
+  voodoo-cleanroom/docs/research/doom3-v5/impl-icd094.md` section 3b; build `679f8c11` (fork
+  `retro3dfx-094` `867a435`), NOT yet on hardware.
+
 ### 2026-12-16 (evening) - ICD 0.1.94 integration (clean-room lane, off-box): four tracks merge textually cleanly and still break three ways only the merge can; the Wine probes must draw DOOM 3's bump pass as DOOM 3 does
 - **Two tracks took the same drop-reason code.** The auditfix group (a DOT3 state `fxd3_state_served`
   refuses) and the cube track (`FXD3_WHY_CF_NOTREADY`) both set `d3why` 4; merged, the first branch of
