@@ -14,6 +14,32 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (evening) - V5 6000 (clean-room lane): no framebuffer read shows the 4-chip AA picture - at cfg 7/8 glReadPixels is chip 0's RAW sample, cfg 6's read is the one hardware merge a read sees, and Glide's only software combine zeroes READ_EN (retro-agent `voodoo-cleanroom/docs/research/doom3-v5/impl-aafscan.md`, glide fork `retro3dfx-aafscan`)
+- **"Glide's AA read-back combines the samples in software" is WRONG for our stack.** Our ICD's
+  glReadPixels (`fxDDReadPixels8888`) takes `grLfbLock(READ_ONLY, BACK, ANY, UPPER_LEFT)` and copies;
+  neither the ICD nor `grLfbLock`/`grLfbReadRegion` combines anything. Under vcr-kmd's vendor recipe the
+  depth aperture covers every tiled buffer at cfg 7/8, so the read returns chip 0's primary sample, raw
+  (3dfx's NT miniport `SLIAA.C:2384-2390`: "we just punt and only return aliased data"); at cfg 6 (base =
+  tile mark, DIV4) it IS the owning SLI pair's merge, `(2A + 2B) >> 2`. A cfg 7 "read-back" compared with
+  a cfg 7 reconstruction compares an output with one of its inputs.
+- **Glide's only per-chip read is forbidden**: `hwcAAReadRegion16` (reached only via
+  `FX_GLIDE_SCREENSHOT_KEY`) remaps every chip's memBase1, turns snooping off and writes 0 into
+  `cfgSliLfbCtrl`/`cfgAALfbCtrl`/`cfgAADepthBufferAperture` on every chip; on vcr-kmd the zeros pass -
+  READ_EN off mid-session, the state of every September AA freeze. vcr-kmd maps all slaves' memBase1 at
+  one address: a slave's frame is not addressable at all.
+- **So the scan-out picture is rebuilt, not captured**: chips 1-3 by permutation (one process per sample,
+  `FX_GLIDE_AA4_OFFSET_X0/_Y0` = chip c's string - at 32 bpp the aaCtrl offset is the only per-chip
+  difference), each frame read only through the proven lock and only while every chip's
+  `cfgAALfbCtrl`/`cfgAADepthBufferAperture` equal the traced vendor values (cfg 7 `0xdf1ee000` /
+  `0xcf1ee000` + `0x400031ee`; cfg 6 `0xdf8f6000` + `0x4f7647f6`; cfg 8 `0xde3dc000` / `0xce3dc000`); the
+  stock merge is checkable only as cfg 6's read merge against the model of it (V4).
+- **Stock 4x at 32 bpp in OUR fork runs the 2x2/4x1 dither-subtract overlay filters** (minihwc.c's
+  32-bpp POINT branch excludes 4 chips with >= 4 samples; 3dfx's `MINIHWC.C:4176-4179` forced POINT):
+  traced `vidProcCfg` `0x026e0181` at 1280x960 = mode 10. Whether they change a 32-bpp picture is
+  unmeasured; `SSTH3_OVERLAYMODE=-1` removes them for an A/B.
+- Not yet run on silicon (dump + model built 2026-12-16; `v56k_aa_round.py --aa-dump`, attended first).
+
+
 ### 2026-12-16 (afternoon) - dev host `.132`: with the RTX 5090 off the bus, the GDM greeter ending wedged systemd-logind holding the console lock; the journal died and no system service could start, while every fleet service kept running (host, not a driver lane)
 - **Trigger, 12:38:** the greeter's session ended, and its VT went back to text mode. fbcon rides on the dead card's fbdev: `/proc/fb` lists only `nvidia-drmdrmfb`, and `nvidia_drm fbdev` defaults to 1. So logind spins in `EvoCheckNotifier`, holding `console_sem`. This is the 09-28 signature 2 chain, but with no reboot involved.
 - **What it broke:** every `tty_open` queues behind logind: every PID 1 `systemd-executor` (comm `16`), the new greeter, `pgrep`, and `ps -o args`. journald died and cannot be restarted, `loginctl` times out, and the status wall froze. The evidence is in `/var/log/kern.log`, which rsyslog keeps writing after the journal stops: look for `blocked on a semaphore likely last held by task systemd-logind`.
