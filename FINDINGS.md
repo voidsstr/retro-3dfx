@@ -14,6 +14,44 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (afternoon) - V5 6000 (clean-room lane): Mesa 6.2's `_mesa_realloc` frees the old block when it FAILS - 0.1.93's compaction kept the freed pointer (fixed in 0.1.94); the clipper rewrites clip codes; transformed-vertex reuse measured no gain on `.124`
+- **`_mesa_realloc` (`main/imports.c`) frees the old block even when its malloc fails, and returns
+  NULL.** A caller that keeps its pointer and size on NULL ("the grow failed, take the old path") is left
+  holding a FREED block: the next call that fits the old size writes into freed memory, the next grow
+  frees it a second time. ICD 0.1.93's `RETROGL_TNL_COMPACT` - on by default in every OpenGL process - had
+  four such grows (index list, stamp, remap table, gathered arrays) and `fxd3PaletteForDraw` one more. An
+  out-of-memory glDrawElements in a fragmented 32-bit process would have corrupted the heap silently and
+  crashed somewhere unrelated later. 0.1.94 (fork branch `retro3dfx-094-reuse` `6caafb4`): the grows go
+  through `tnlc_realloc` (C realloc's contract: on failure the old block is untouched), the palette drops
+  its pointer. Upstream's own `p = _mesa_realloc(p, ...)` callers are fine - they rely on the free.
+  **Lesson: Mesa 6.2's allocator wrappers do not have libc's contracts - read `imports.c` before relying
+  on one.** Test: `retro-agent/tests/python/test_icd_compact_real_mesa.py` runs the compaction region
+  verbatim over an allocator that fails one malloc and quarantines every freed block behind a canary.
+- **Mesa 6.2's clipper ORs plane bits into the clip codes of the ORIGINAL vertices it visits**
+  (`t_vb_cliptmp.h` `POLY_CLIP`). It re-derives the bit with `IS_NEGATIVE`, which disagrees with the clip
+  test for a vertex ON a plane with a -0.0 distance (two user clip planes share `CLIP_USER_BIT`, too). So
+  anything that keeps a vertex stage's clip codes for a later draw must keep a copy taken BEFORE the
+  clipper runs - `RETROGL_TNL_REUSE` does (`reuse_codes`, put back on every reuse).
+- **Transformed-vertex reuse across DOOM 3's passes (`RETROGL_TNL_REUSE`) gave NO measurable gain on
+  `.124`** (build `79ebc029`: 640x480 bump ON 11.1 / 11.1 fps off against 11.0 / 11.1 on, A-B-A-B; 1024x768
+  9.4 against 9.4; Quake III 121.4 against 121.8, never keyed). The vertex transform DOOM 3 repeats per
+  light pass is not where this Athlon XP's frame time goes (research r07 had estimated +1.5-3 %). The
+  switch stays opt-in, default off; that run did not capture `C:\retrogl.log`, so how often it reused on
+  the card is unrecorded. Evidence `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1216/tnlreuse/`.
+- **Log hygiene in the ICD:** the msvcrt of Windows 98 and XP has no `%llu` - print 64-bit counters as
+  doubles (`%.0f`, exact below 2^53) or through a decimal routine (0.1.93's 32-bit compaction sums would
+  have wrapped after about an hour of DOOM 3: 206 M indices a demo1 run); and the `caps:` line of
+  `C:\retrogl.log` silently stopped at 1024 bytes in 0.1.93, dropping the `RETROGL_TNL_*` markers - it now
+  continues on a second `caps:` line.
+- **A dropped DOT3/cube draw (`RETROGL_DOT3=skip`, cube skips) still had its texture units set up**: its
+  normal map was downloaded when not resident and stamped as just used - ranking it above textures that
+  ARE drawn when the texture manager evicts - before the drop. 0.1.94 drops right after the
+  classification and leaves the state pending for the next drawn draw.
+- **A vertex stream can be proven identical OFF the box**: a recording fake `glide3x.dll` under Wine
+  (`retro-agent/voodoo-cleanroom/tools/glide3rec_gen.py`, `tnlreuse_wine.sh`, the probe `tnlreuse_probe.c`)
+  captures every vertex the ICD hands Glide, so two ICD builds or two switch values compare bit for bit
+  with no card. 0.1.94 sends the 0.1.93 r10 release's stream with reuse unset, `RETROGL_DOT3=skip` included.
+
 ### 2026-12-16 (12:30) - Voodoo 2 lane: Kingpin, Rollcage and Forsaken run from a LIBRARY sync; a killed game keeps its sound playing (a looping DirectSound buffer, CD music from DT's drive); Win98's redirector wedged and the agent's DIRLIST reported the unreachable folder as EMPTY
 
 - **Kingpin, Rollcage and Forsaken, from a library sync** (a W98BUILD clone with DAEMON Tools 3.47, agent
