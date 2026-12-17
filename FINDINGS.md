@@ -14,6 +14,47 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-17 (02:50) - V5 6000 (clean-room lane): DOOM 3 died in our ICD 0.1.94 because its ARB path reads vertex colours from the WRONG vertex buffer - past the end of the store in our software T&L; Mesa 6.2 calls a NULL function for every edge-flag array; XP's screensaver stalls an unattended capture (ICD 0.1.95)
+- **The crash.** Capturing DOOM 3's cube-mapped skies on `.124` (viewpoints found from the map data),
+  ICD 0.1.94 (`679f8c11`) died at the first outdoor Mars viewpoints (`commoutside`, `mc_underground`),
+  in both cube-map arms: `retroicd+0x94555` (the compaction's `TNLC_GATHER(4)`) and `retroicd+0x8b9fa`
+  (`_trans_4_GLubyte_4f_raw`, Mesa's colour import). Dumps, Dr. Watson logs, screenshots:
+  retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1217/d3sky/README.md`.
+- **The cause is DOOM 3's own code** (GPL `draw_arb.cpp` `RB_ARB_DrawInteraction`): it binds the
+  light's LIGHTING cache (12 bytes a vertex) for its texcoord pointer, then sets the colour pointer to
+  `&ac->color` - offset 56 at stride 60, the AMBIENT cache's layout - without binding that cache. With
+  `GL_ARB_vertex_buffer_object` the pointer is an offset into the lighting cache's buffer: wrong data
+  (the rainbow-tinted sand/rock blends in every 0.1.94 DOOM 3 capture are light vectors read as
+  colours) and, from vertex 48000 / 60 = 800, beyond the store. A hardware-T&L driver reads that
+  garbage silently; our software T&L copies the bytes, so it faults. **`r_useVertexBuffers 0` runs both
+  viewpoints with no crash and the right colours** - DOOM 3 then passes real pointers.
+- **Mesa's own bound cannot catch it:** `_MaxElement` is set when the pointer is (not when the buffer
+  is sized), wraps to ~4 billion for an offset already past the end, and is read only under
+  `CheckArrayBounds`. 0.1.95 checks every enabled array in a buffer object against the buffer's size,
+  in 64 bits, before each draw (an array past its end reads its current value; positions past theirs
+  drop the draw), and `RETROGL_VBO` (default `doom3`) withholds the extension from DOOM 3.
+- **Mesa 6.2 calls a NULL translate function for edge-flag arrays.** `glEdgeFlagPointer` stores
+  Mesa's private type `GL_BOOLEAN` = `0x9999`; `_ac_import_edgeflag` converts it through
+  `_math_trans_1ub_tab[TYPE_IDX(0x9999) = 9]`, which `init_translate_raw` zeroes and never fills. Every
+  edge-flag array drawn while polygons are not `GL_FILL` (only then is the edge flag a render input)
+  called NULL - in every build of our ICD through 0.1.94, and in upstream Mesa 6.2. Found by the 0.1.95
+  review, proven by compiling the true `ac_import.c` natively (0.1.94's faults, 0.1.95's gives each
+  vertex its flag). DOOM 3 draws no edge flags; a wireframe modeller would.
+- **`glDrawRangeElements`' range path imports `[0, end]` whatever the indices are**, so a guard
+  that checks `max(end, largest index)` drops a legal draw whose `end` runs past a buffer its indices
+  stay inside. With an array in a buffer object, 0.1.95 reads `[0, the largest index]` instead.
+- **`RETROGL_CUBEMAP=face` draws DOOM 3's sky** (vertex buffers off, four viewpoints, `face` against
+  `skip`): every sky pixel at `commoutside` and `mc_underground` (luminance 0 -> 36.5 / 37.6), 99.7-100 %
+  of the changed pixels inside the predicted sky class. demo1 never goes outdoors, so this was the first
+  look at it.
+- **XP's Starfield screensaver stalls an unattended DOOM 3 capture.** `ssstars.scr` (10-minute timeout)
+  came up over DOOM 3 while a map loaded, ten minutes after the last input, and DOOM 3 never finished
+  its `wait`. A capture tool must keep the box awake (a SHIFT every 4 minutes, as `gpu_ab.py`'s `wake()`
+  does) and end a screensaver it finds - checking only before the launch is not enough.
+- **A queued box script must find its files from its OWN path, not the caller's.** `run_d3vbo_ab.sh`
+  did `cd "$(git rev-parse --show-toplevel)"`, was started from another worktree, found no DLL there and
+  ran nothing (`!!! not 679f8c11`). It now changes to its own directory first.
+
 ### 2026-12-17 (01:02) - V5 6000 (clean-room lane): Glide 094's overlay costs about 0.4 % in Quake II as a frame counter (nothing measurable in Quake III) and 1.4-2.1 % as the full panel, and draws every frame; DOOM 3 dies at startup with more than 32 `+` arguments and can outlive a 10 s wait after WM_CLOSE
 
 - **The overlay (`FX_GLIDE_OSD`) passed its round on `.124`, unattended** (Glide 094 C `d2c099dc`,
