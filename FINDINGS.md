@@ -14,6 +14,21 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-17 (12:51) - V5 6000 (clean-room lane): ICD 0.1.98 ships the new FXT1 encoder - same fps, same load time, glass bias gone
+
+- **The encoder costs nothing visible on the box.** It is 12.6x slower on the host, but in one boot
+  against 0.1.97, cell wall time minus demo time was 102-111 s against 96-114 s for DOOM 3, and
+  32 against 31 s for Quake III with `r_ext_compressed_textures 1`.
+  - DOOM 3 12.2 fps on both; Quake III 134 against 133.5.
+  - Do not size a texture-encoder change from host encode times; measure the load on the box.
+- **Picture:** the glass t bias went from -0.026 to 0.000 on the card. Ordinary frames show no
+  artefacts.
+- **Build:** fork master `c52be77`, built `c5816ebb`; `.124`'s system ICD since 12:51. Evidence:
+  `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1217/icd098/`.
+- **A `git format-patch` header carries the author's email.** That address is a vaulted value
+  (`fleet-lanparty-admin-emails`), and `test_no_committed_secrets` caught it in the committed g2on3
+  patch. Rewrite the `From:` line to the noreply address before committing a patch.
+
 ### 2026-12-17 (11:15) - V5 6000 (clean-room lane): our own Glide 2 (g2on3) beats AmigaMerlin's translator in UT99; the glass offset is ALL FXT1
 
 - **The glass offset is settled.** With `RETROGL_TEXCOMPRESS=0`, face mode's t bias drops from
