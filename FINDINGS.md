@@ -20,10 +20,11 @@ it until a Voodoo card goes back in.
   640x480x32 with bump mapping, 12.1 (warm) / 12.1 / 12.2 fps against 11.7; with `RETROGL_VBO=1`
   (vertex buffers offered again) 11.7 - exactly 0.1.94. 1024x768 9.6 (0.1.94: 9.5 on 12-16). Quake III
   1024x768x32 121.9 / 122.0 against 121.9 / 121.9.
-- **On this CPU-T&L stack a vertex buffer is a cost, not a saving.** The ICD transforms on the CPU, so a
-  buffer object is ordinary memory reached through one more indirection, and DOOM 3 with its own
-  vertex cache in client memory runs about 3.5 % faster as well as drawing the right colours. Withholding
-  the extension was chosen for correctness; it is also the speed answer. Side effect: transformed-vertex
+- **On this CPU-T&L stack DOOM 3 is faster WITHOUT vertex buffers** - about 3.5 %, and with the right
+  colours. The cost is the buffer path itself, not the guard: 0.1.94 (no guard) with buffers read the
+  same 11.7 as 0.1.95 with them. WHY is not measured (the ICD transforms on the CPU, so a buffer object
+  is only memory to it; Mesa 6.2's buffer-object import is the likely place, unproven). Withholding the
+  extension was chosen for correctness; it is also the speed answer. Side effect: transformed-vertex
   reuse (`RETROGL_TNL_REUSE`, keyed on buffer objects only) has nothing left to key in DOOM 3.
 - **Released 2026-12-17:** fork `retro3dfx-gl` master fast-forwarded `867a435` -> `d966fc8`, the main
   tree's clone moved with it. `.124`'s system ICD stays 0.1.94 until the box's queue ends.
