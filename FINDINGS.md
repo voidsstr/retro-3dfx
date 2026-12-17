@@ -14,6 +14,40 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-17 (03:55) - V5 6000 (clean-room lane): ICD 0.1.95 on `.124` - no crash at either of 0.1.94's viewpoints, the guard catches DOOM 3's colour slip on its first draw but a guard alone cannot give DOOM 3 its right colours; DOOM 3 ended by itself at `delta1` once (unexplained); DIRLIST times are UTC
+- **0.1.95 (`67f20412`, fork branch `retro3dfx-095-vboguard` `d966fc8`) ran both crash viewpoints with no
+  crash** (cfg 5, 4 chips, no AA). Face mode took all five sky viewpoints - `delta1`'s sky through the
+  glass for the first time - and quit cleanly. Evidence: retro-agent
+  `voodoo-cleanroom/vcr-kmd/evidence/perf_1217/d3sky/README.md` section 6.
+- **The guard's first event IS the bug, measured:** `the colour array of a draw reading vertices
+  0..166 needed 10020 bytes of buffer object 827, which holds 2004` - 167 vertices at the ambient
+  cache's stride of 60, read from the lighting cache's 12 bytes a vertex. With `RETROGL_VBO=1`
+  (vertex buffers offered as in 0.1.94) 10,850 draws read the current colour, none were dropped, and
+  DOOM 3 lived.
+- **A guard keeps a program alive; it cannot give it the data it never bound.** Those draws get one
+  constant colour where DOOM 3 meant per-vertex ambient colours, so the terrain's blend borders are
+  still wrong - 0.1.94's rainbow rims become blotches (3.3 % of the `commoutside` frame, 2.5 % of
+  `mc_underground`, against vertex buffers withheld). Withholding the extension (`RETROGL_VBO`
+  default `doom3`) is the fix for DOOM 3; the guard is the safety net for every other process.
+- **DOOM 3 ended by itself once, right after `delta1` loaded, in the `skip` arm** - no fault, no
+  Dr. Watson entry, none of the lines a quit prints in `qconsole.log`, and our ICD saw an ordinary
+  teardown (context deleted, board closed, `PROCESS_DETACH: process exit`). Not the agent's watchdog
+  (it never kills `DOOM3.exe`, and logs what it kills), not the screensaver (kept off). The `face` arm
+  ran the same five maps and went on. Open: `.124` has 255 MB of RAM and a 619 MB commit limit, and
+  DOOM 3 alone was at 255 MB private on `hell1`; `run_delta1.sh` reruns it with memory logged.
+- **`DIRLIST` reports file times in UTC, not the box's local time.** Dr. Watson files stamped 06:22 by
+  DIRLIST were written at 01:22 local (the 0.1.94 crashes); reading them as local time looked like a
+  clock five hours fast and nearly placed an old crash in a new run.
+- **`C:\retrogl.log` APPENDS across processes** (every program that loads the ICD). Find the process's
+  own section (its `PROCESS_ATTACH` line and pid) before reading a line from it: a grep of the whole
+  file once "showed" that `RETROGL_VBO=1` had not taken effect, from an earlier process's lines.
+- **Watching DOOM 3 through GDI on this stack is useless:** `SCREENSHOT` of its full-screen surface
+  returns noise. Judge a DOOM 3 run by its own `screenshot` command, `qconsole.log` and the process list.
+- **Measuring memory on an XP box:** `EXEC cmd /c typeperf "<counters>" -si N -sc M` returns CSV on
+  stdout (XP Pro). A counter for a process that is not running reads `-1` in the data rows and is left
+  out of the HEADER, so parse columns by position, not by name. `SYSINFO` costs about 5 s a call on
+  `.124` (it asks every drive for its free space, the floppy and the CD included) - too slow to poll.
+
 ### 2026-12-17 (02:50) - V5 6000 (clean-room lane): DOOM 3 died in our ICD 0.1.94 because its ARB path reads vertex colours from the WRONG vertex buffer - past the end of the store in our software T&L; Mesa 6.2 calls a NULL function for every edge-flag array; XP's screensaver stalls an unattended capture (ICD 0.1.95)
 - **The crash.** Capturing DOOM 3's cube-mapped skies on `.124` (viewpoints found from the map data),
   ICD 0.1.94 (`679f8c11`) died at the first outdoor Mars viewpoints (`commoutside`, `mc_underground`),
