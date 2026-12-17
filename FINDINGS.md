@@ -14,6 +14,31 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-17 (08:20) - V5 6000 (clean-room lane): face mode's holes in DOOM 3's glass were DEPTH, twice over - fixed in ICD 0.1.96 + 0.1.97; and a full-OpenGL reference needs two traps avoided
+- **Cause 1 (0.1.96): GL_LEQUAL with depth writes.** DOOM 3's glass draws `makealpha` (LEQUAL, depth
+  writes) and then its cube reflection LEQUAL **with depth writes on** (post-process stages keep
+  them). `RETROGL_CUBEMAP=face` splits triangles that span faces; a piece's z comes from new vertices
+  and fails an exact test against the surface's own depth. 0.1.94/0.1.95 relaxed pieces only under
+  GL_EQUAL without writes. Now: relaxed under GL_EQUAL and GL_LEQUAL-without-writes; under
+  GL_LEQUAL-with-writes (no alpha test, no stencil writes) each split triangle is drawn whole, depth
+  only, first. Proven by replaying draws 3894/3895 through the TRUE binner on the host (275 px lost ->
+  0).
+- **Cause 2 (0.1.97): the chip, not float.** The host replay passed at bias 16 and `.124` still had
+  holes. The V5 sets up a thin sliver's z plane in its own fixed point, so across the sliver it misses
+  the whole triangle's depth by far more than rounding. Bracketed on hardware: frame 1700 -X 1,014 /
+  2,303 / 2,487 of the reference's 2,506 at bias 16 / 64 / 256. **A host model that rasterises
+  exactly cannot see a setup-precision fault - bracket a depth margin on the hardware.**
+- **llvmpipe divides a cube-map lookup by q** (the spec says ignore q). DOOM 3's ARB reflection stage
+  loads the TRANSPOSED modelview as the texture matrix, so q = 1 + t.r is negative over much of a
+  reflection, and llvmpipe then reads the opposite face. A reference render needs the q row zeroed
+  for cube draws (`d3noq.dll`). Check a reference implementation's own conformance before trusting
+  it as ground truth.
+- **`r_glDriver` does not route DOOM 3's GL calls.** DOOM3.exe imports all 352 `gl*`/`wgl*` functions
+  statically from OPENGL32.dll; `r_glDriver` only LoadLibrary's the named DLL. A shim must hook the
+  EXE's import slot (IAT) in its DllMain, before QGL_Init copies it.
+- Evidence: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1217/d3ref/README.md` (sections 4-5);
+  versions `voodoo-cleanroom/CHANGELOG.md` 0.1.96/0.1.97.
+
 ### 2026-12-17 (04:40) - V5 6000 (clean-room lane): ICD 0.1.95 is FASTER in DOOM 3 (12.1-12.2 fps against 0.1.94's 11.7) because DOOM 3 no longer uses vertex buffers - released; a test pin that lands before its fork release fails every checkout but the one that landed it
 - **Timed against 0.1.94 in one boot** (cfg 5; retro-agent
   `voodoo-cleanroom/vcr-kmd/evidence/perf_1217/d3sky/round_095/`, `round_095_ref094/`): DOOM 3 demo1,
