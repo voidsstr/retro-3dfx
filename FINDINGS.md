@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-17 (10:30) - V5 6000 (clean-room lane): DOOM 3's glass "t offset" is mostly the FXT1 texture store, not coordinates - Mesa 6.2's FXT1 encoder chooses block endpoints along ONE channel and loses the others' detail
+
+- **Swap the channels before you blame the coordinates.** With a uvid cube set (R = s, G = t) the
+  V5 read t about 0.026 low across the frame. The same set with R and G swapped
+  (`retro-agent .../perf_1217/d3ref/`, `uvidsw`) moved the error to s: it follows the GREEN
+  CHANNEL, not the axis. One extra capture separated "texture storage" from "texture coordinates".
+- **Cause, reproduced on the host** (Mesa's own encoder + decoder, mingw build under Wine): DOOM 3
+  uploads its images with S3TC internal formats; the ICD stores them as FXT1
+  (`RETROGL_TEXCOMPRESS=game`). `texcompress_fxt1.c` MIXED0 picks each microtile's endpoints as the
+  min/max texel along the single max-variance channel (ties go to R), truncates them to 5 bits and
+  projects every texel onto that line. On the test face green within a 4-texel column came back
+  constant (0/4/8/12 -> 0/0/0/0), mean -5.35/255 against R's -0.45. On real textures the loss falls
+  on whichever channel is not the dominant one in a block. Every FXT1-compressed texture is affected,
+  including every game under the panel's forced-FXT1 preset.
+- **The large error at x 448-455 in frame 1700 does follow the t axis** (-0.156 vs -0.028 swapped):
+  a real coordinate error near that face's edge, still open.
+- Next: a principal-axis FXT1 encoder with rounded endpoints and decoded-space index fitting, in a
+  fork branch, measured on the host before it reaches the box.
+
 ### 2026-12-17 (08:20) - V5 6000 (clean-room lane): face mode's holes in DOOM 3's glass were DEPTH, twice over - fixed in ICD 0.1.96 + 0.1.97; and a full-OpenGL reference needs two traps avoided
 - **Cause 1 (0.1.96): GL_LEQUAL with depth writes.** DOOM 3's glass draws `makealpha` (LEQUAL, depth
   writes) and then its cube reflection LEQUAL **with depth writes on** (post-process stages keep
