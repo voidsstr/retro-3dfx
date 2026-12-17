@@ -47,6 +47,40 @@ it until a Voodoo card goes back in.
 - **Two code fixes in retro-agent:** `host-duties.py` now reads "could not ask" as `unknown`, not DOWN. The collector abandons a child that cannot die: `subprocess.run(timeout=)` kills an overrunning child and then waits for it with no limit, and a D-state child never dies.
 - **Recovery:** a cold power cycle, which also revives the card. Do not `sudo reboot`; it hangs on the same lock. Do not restart the greeter while the card reads `ff ff ff ff`. The full entry is in retro-agent `docs/host-issues-log.md` (2026-12-16 12:38:12). Candidate prevention, not applied: `nvidia-drm.fbdev=0`.
 
+
+### 2026-12-16 (afternoon) - V5 6000 (clean-room lane): ICD 0.1.94 `RETROGL_DOT3PAL` - DOOM 3's DOT3 palette built in integer arithmetic bit-exact to 0.1.93's and sent only when the card's 6-bit table changes; the V5 bench refuses an older reference ICD in the same boot and keeps no ICD totals
+- **`x / 255 == (x + 1 + (x >> 8)) >> 8` for every x in [0, 65534]** (checked exhaustively; 65535 is the
+  first miss), and the vertex mode's per-entry division `(n * 255 + z) / (2z)` is one 32x32->64 multiply
+  by `ceil(2^32 / 2z)` for n <= 255 and 32 <= z <= 255 (exact: the numerator times the reciprocal's
+  excess stays below 2^32). 0.1.93 built every DOT3 palette with a `divl` per entry (~40 cycles on the
+  K7), ~370 palettes a frame of DOOM 3. Fork branch `retro3dfx-094-palette` (`c1395e9`), built `d473a9a6`;
+  NOT yet run on hardware.
+- **h5 Glide's 6666 palette download keeps only the top six bits of each channel and broadcasts to both
+  TMUs** (`gtexdl.c` `_grTexDownloadPaletteExt`; `GLIDE_POINTCAST_PALETTE` is not defined): a palette
+  equal to the table under `0xFCFCFCFC` changes nothing on the card, and one "a DOT3 palette is in the
+  table" flag per context is enough. Partial downloads are not worth it: two ADJACENT texels of DOOM 3's
+  32x32 normalisation cube still differ in 68 of 256 entries at six bits.
+- **A DOT3 draw whose light vectors disagree gets the flat palette (every entry 1.0) whatever its light
+  texel and source table**, yet 0.1.93 keyed it by the texel, so a skinned model's run of draws re-sent
+  the same table every draw. **Mesa hands a unit whose texcoord array is disabled to the pipeline as a
+  STRIDE-0 vector** (the current texcoord): 0.1.93's `fxd3_mean_dir` read that as "no light" and the draw
+  kept another surface's palette. Both fixed in 0.1.94, with a texture palette rewritten in place (same
+  address) no longer keeping a stale DOT3 palette.
+- **The V5 bench refuses to stage an OLDER ICD version over a newer one** (`v56k_bench.py`
+  `guard_icd_downgrade`): a same-boot reference round with the release (0.1.93 r10) after an
+  experimental 0.1.94 needs `V56K_ALLOW_ICD_DOWNGRADE=1`, or every reference cell is refused. A
+  same-version reference (r8 after r10, both "0.1.93") passes, which is why no earlier plan hit it.
+- **The bench deletes `C:\retrogl.log` before every cell and keeps no copy**: the ICD's totals lines only
+  survive in runs that download that log - the matched-frame captures (`d3shots_093.py`). And
+  `d3shots_093.py` puts back the ICD copy it keeps beside itself (in the main tree an old 0.1.93 r4):
+  end every capture run by staging the release ICD and reading it back.
+- **Off the box, a recording fake glide3x under Wine can compare the palette the card would hold at
+  every draw** (`retro-agent/voodoo-cleanroom/tools/d3pal_wine.sh`): 0.1.94's `fast` and `0` gave the
+  card the same table and vertices at every draw, and the r10 release's except at the two fixed cases.
+  Probe trap: a 2x2 `GL_RGB` texture has 6-byte rows, which GL's default 4-byte `GL_UNPACK_ALIGNMENT`
+  reads padded - the probe's "one-colour" cube was not one colour, and only the ICD's own
+  `cube objects classified` line showed it.
+
 ### 2026-12-16 (12:30) - Voodoo 2 lane: Kingpin, Rollcage and Forsaken run from a LIBRARY sync; a killed game keeps its sound playing (a looping DirectSound buffer, CD music from DT's drive); Win98's redirector wedged and the agent's DIRLIST reported the unreachable folder as EMPTY
 
 - **Kingpin, Rollcage and Forsaken, from a library sync** (a W98BUILD clone with DAEMON Tools 3.47, agent
