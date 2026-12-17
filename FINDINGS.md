@@ -14,6 +14,37 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-17 (01:02) - V5 6000 (clean-room lane): Glide 094's overlay costs about 0.4 % in Quake II as a frame counter (nothing measurable in Quake III) and 1.4-2.1 % as the full panel, and draws every frame; DOOM 3 dies at startup with more than 32 `+` arguments and can outlive a 10 s wait after WM_CLOSE
+
+- **The overlay (`FX_GLIDE_OSD`) passed its round on `.124`, unattended** (Glide 094 C `d2c099dc`,
+  ICD 0.1.94, cfg 5, no AA, one clean boot). The frame counter (`fps`) cost nothing measurable in
+  Quake III and 0.39 % in Quake II (three cells, 0.3 to 0.5 % each). The six-line panel (`full`) cost
+  1.4 % in Quake III and 2.1 % in Quake II, about 0.12 ms a frame in both; in DOOM 3 at 12 fps that is
+  too small for one run to show (0.1 fps is 0.8 % there). Every overlay process
+  drew the panel on every frame (map log: `drawn` = `swaps`, every skip reason 0).
+- **Measure an overlay's cost in one boot, interleaved.** The round's own Quake II `full` cell against
+  round 1's off cells read 3.2 %, across two boots and two ICD builds; interleaved cells in one boot
+  read 2.1 %.
+- **The panel is in the engines' own screenshots** (Quake II, Quake III, DOOM 3). Turn it off for
+  any capture that will be compared pixel by pixel.
+- **DOOM 3 (id Tech 4) takes at most 32 `+` arguments.** `ParseCommandLine` stores each `+` argument
+  as a console line in `com_consoleLines[MAX_CONSOLE_LINES]` (32), and id's GPL source has no bounds
+  check. A capture command line with 55 (`+wait N +screenshot` 21 times, plus 13 setup lines) killed
+  the game at startup with nothing in any log, not even a `qconsole.log`. The same waits written to
+  `base\facesky.cfg` and run with `+exec facesky.cfg` worked. Put any long sequence in a cfg.
+- **DOOM 3 can outlive a 10 s wait after WM_CLOSE.** The next launch then failed while the old process
+  held on, and that run's cleanup deleted its screenshots on the box (already downloaded, so nothing
+  was lost). Poll the process list until the image is gone (`wait_gone.py`, up to 240 s), and refuse
+  to launch while it still runs.
+- **DOOM 3 opens Glide three times a run**: at 640x480 and 1024x768 with no frames drawn, then the
+  game. A per-process log shows three sessions; the one with frames is the game.
+- **demo1 never goes outdoors**, so it cannot test DOOM 3's sky. Across every 100th frame, face mode's
+  only visible change is glass (frames 1400, 1500 and 1700); in those 21-screenshot runs face mode
+  took 202.7 s against the default's 201.5 (10.6 against 10.7 fps).
+- Quake II's panel reads `1024X768X32` in an "x16" cell, as the 2026-12-15 entry below explains.
+- Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1216/glide094/` (README, "Round 2")
+  and `.../perf_1216/facesky/`.
+
 ### 2026-12-16 (21:30) - V5 6000 (clean-room lane): ICD 0.1.94 ran on `.124` at parity with r10 in the same boot; the DOT3 palette is no longer where DOOM 3's frame goes; face mode drew its cube draws with nothing dropped, but the plan's capture frames hold no sky
 - **The release (fork master `867a435`, DLL `679f8c11`) against r10 `def82204`, one boot**, cfg 5 (4 chips,
   no AA), 32-bit, all ours, the ICD as the system ICD, stock DOOM 3 1.3 `demo1`: bump mapping 11.6 = 11.6
@@ -51,6 +82,36 @@ it until a Voodoo card goes back in.
   deployed there (`push_3dfxctl.py --deploy --hold`) or published.
 
 
+### 2026-12-16 (night) - V5 6000 (clean-room lane, the h5 Glide 094g final review; no hardware): a rollback that reads clean writes no banner, a kill switch stored as a string failed OPEN, and the overlay's TEX line counted backwards
+- **A tool that waits for the banner misses a clean rollback.** Our AA filter writes a feeder's
+  scaler and reads every chip back; on a mismatch it rolls back, re-reads, and writes `BOARD STATE
+  CHANGED` only if the re-read still differs. A clean rollback says `NOT active - rolled back`.
+  `v56k_aa_round.py` stopped on the banner alone, so a mismatch, a close-time restore the chip did
+  not take or a failed resume went on to the next cell (a new process: the same writes) and the
+  round could exit 0. It now stops on every failure line the DLL writes (`AAF_FAIL_RE`).
+- **A whole-log substring is not a per-chip proof.** `close_proof` was "`still the resolve filter`
+  and `ok (stock scaler)` appear somewhere": in Q4 smoother (chips 1 and 3) chip 1's lines covered
+  chip 3's failed restore. The close must now prove each filtered chip the open names.
+- **`reg add ... /v AaFilter /d 0` stores the STRING "0".** Our Glide counted the kill switch only
+  as a 4-byte REG_DWORD, so a REG_SZ, REG_BINARY, QWORD or failed open read as absent: the filter
+  ran and the log said `Diag\AaFilter=(absent)0`. A safety switch that is set but unreadable now
+  fails closed and says `UNREADABLE (type, bytes, errors)` (fork `af8d5ce`).
+- **Upstream Glide's partial-ROW download counted negative bytes.** `(max_s-min_s)*rows*4`, with
+  min_s already in bytes and max_s in dwords, is negative for any row past a quarter of its level -
+  our ICD's lightmap rows - and the overlay reads a counter that went backwards as a reset: TEX 219,
+  175, 131, 87, then ~135,000 KB a frame for 4 (fork `57fed0a` counts the dwords sent).
+- **tbext sets `curBuffer = 0xffffffff`,** so "is the back buffer" is false in every texture-buffer
+  frame: test the texture buffer first. And `|| num_buffers < 2` (true in any single-buffered
+  session) let the overlay draw right after a texture render, into texture memory (fork `db99bd6`).
+- **A screenshot phase is a launch too.** Each capture of a filter round opened Glide with the filter
+  on (640x480 in no cell) and nothing read its log. An `--aaf` round now takes none unless asked, and
+  then judges each one like a cell.
+- **A diff that read nothing reports "identical".** A per-function objdump diff matched no instruction
+  lines (they start at column 0) and called all 595 functions equal; it now refuses a run with no
+  instructions. The real answer: three functions differ, as the fixes predict. retro-agent
+  `vcr-kmd/evidence/perf_1216/glide094/final_review_094g.txt`, `docs/research/doom3-v5/impl-glide094.md`
+  section 2a; fork `retro3dfx-094g` `cc72588`.
+
 ### 2026-12-16 (night) - ICD 0.1.94 final review (clean-room lane, off-box): a deferred drawer under a per-primitive state, an edge order by index, a render-start decision that sees the previous draw, and two guards that could not fail
 - **A binner that draws LATER draws under whatever raster state is current THEN.** `RETROGL_CUBEMAP=face`
   bins a draw's triangles and drew them at the render finish; the auditfix group made the cull mode and
@@ -80,6 +141,29 @@ it until a Voodoo card goes back in.
   voodoo-cleanroom/docs/research/doom3-v5/impl-icd094.md` section 3b; build `679f8c11` (fork
   `retro3dfx-094` `867a435`), NOT yet on hardware.
 
+
+### 2026-12-16 (evening) - V5 6000 (clean-room lane, the h5 Glide 094g integration; no hardware): three tracks' tests against one merged bench tool, and a switch stored for one Glide feature lands in another feature's rounds
+- **A clean git merge of a shared tool says nothing about each track's tests.** The OSD, Quincunx
+  and asm tracks each changed retro-agent's `v56k_aa_round.py` against their own copy. Merged
+  without a conflict, the round's preflight now reads every glide and environment key through the
+  agent (Quincunx's `--aaf` leftover check). The asm track's stop-test harness makes every agent call
+  raise, so on the merged tool every key read as UNREADABLE and the preflight refused: all 11 of its
+  tests failed. The integrator has to run every track's tests against the merged tool. retro-agent
+  `tests/python/test_v56k_aa_round_stop.py` now answers that read as a clean box.
+- **One Glide DLL, three features, one `hwcGetenv`: a switch stored for one feature lands in
+  another feature's benchmark rounds.** The round tool refused a stored `FX_GLIDE_AA_*` only. On the
+  094g Glide a stored `FX_GLIDE_OSD` would draw the panel in every cell of the "off = old" round (on
+  the new DLL and not the old), and `FX_GLIDE_NO_CPU_EXTENSIONS` would turn the asm arm's 3DNow! off,
+  on no row. The preflight now refuses those too (`GLIDE_SWITCHES_NOT_STORED`), and never deletes one.
+- **A command printed for a person to run later must carry the environment the script ran under.**
+  The asm A/B prints `python3 .../ab_check.py post ...` after a stopped round. Run by hand after
+  `run_ab_094g.sh` (whose C arm is the 094g build, `AB_C_MD5`), it compared `system32` with the
+  deployed `0fa2da0a` and reported the right DLL as a finding. It is now prefixed `AB_C_MD5=...`.
+- **LFB-DSTALIGN costs the C build nothing, measured:** after merging `b11235b` the 094g C variant
+  is the earlier build in every section (`glide_dll_check.py --same-code`: 0 differing bytes); the
+  asm variant differs in exactly the two `test` immediates of `__grLfbWriteRegion` (its `%edi`
+  tests read `2 4 2 4 4 4`, were `2 4 2 4 1 1`). Fork `retro3dfx-094g` `dd7bd26`; retro-agent
+  `vcr-kmd/evidence/perf_1216/glide094/`, `docs/research/doom3-v5/impl-glide094.md`.
 
 ### 2026-12-16 (evening) - ICD 0.1.94 integration (clean-room lane, off-box): four tracks merge textually cleanly and still break three ways only the merge can; the Wine probes must draw DOOM 3's bump pass as DOOM 3 does
 - **Two tracks took the same drop-reason code.** The auditfix group (a DOT3 state `fxd3_state_served`
@@ -168,6 +252,98 @@ it until a Voodoo card goes back in.
   `git clone --shared` (the shared clone untouched) checked the merge notes and found the Wine runner
   could not parse the cube track's longer `doom3 totals` line - fixed before it failed a real run.
 
+
+### 2026-12-16 (afternoon) - V5 6000 (clean-room lane, the asm h5 Glide A/B; no hardware): the A/B round ran on after THE BOARD IS WEDGED, and the GCC LFB row copies never aligned their 8-byte stores
+- **`v56k_aa_round.py` never read a cell's exit status.** After `v56k_bench` printed `THE BOARD IS
+  WEDGED - Glide will not initialise at all ... Reboot the box` and exited 4, the round launched
+  every remaining cell - each a fullscreen mode switch and a `grGlideInit` on that board - and
+  returned 0 (shown offline on the A/B's own cells: 15 more cells, 8 on the asm DLL). A wedge one
+  safe-reboot clears can become a box that needs its power cut. Now a wedge always stops the round
+  (exit 10) and `--stop-on-cell-failure` stops it after any failed cell (non-zero exit, timeout, no
+  fps). retro-agent `scripts/benchmarks/v56k_aa_round.py`, `tests/python/test_v56k_aa_round_stop.py`.
+- **The bench lanes overwrite the ICD whenever its md5 differs, and their only guard compares
+  version tags** - every 0.1.93 build r1..r10 reads `0.1.93`. A DOOM 3 run given the wrong 0.1.93
+  build silently replaces `.124`'s system ICD (`system32\retroicd.dll`, every OpenGL title's), and a
+  Quake run the game-local `retrogl.dll`. The asm A/B (`perf_1216/asmglide/run_ab.sh`) now refuses a
+  box ICD that is not `ICD=` (`ALLOW_ICD_RESTAGE=1` when it is meant).
+- **h5 `glfb.c`: the GCC `MMX_DSTLINE4`/`FPU_DSTLINE4` tested `testl $1, %edi`** where 3dfx's MSVC
+  and Watcom versions test `edi, 4`. An LFB pointer is dword-aligned, so the step that 8-aligns the
+  destination never ran: a 32 bpp `grLfbWriteRegion` row at an odd pixel stored every
+  `movq`/`fistpq` 4 mod 8 (asm builds only; the pixels were right). Fixed in place, fork
+  `retro3dfx-asm-104fa84` `b11235b` (voodoo-cleanroom README 16.1 H11); our ICD never calls
+  `grLfbWriteRegion`, so the A/B does not reach it.
+- **The alignment of i386 asm can be TESTED on the x86-64 dev host.** It has no 32-bit libc, but a
+  freestanding program links (`gcc -m32 -ffreestanding -c` + `ld -m elf_i386 -nostdlib`, a raw
+  `int $0x80` exit) and runs, and with EFLAGS.AC set (Linux keeps CR0.AM on for ring 3) any
+  misaligned access raises SIGBUS - an MMX `movq` and an x87 `fildq`/`fistpq` 4 mod 8 included.
+  retro-agent `tests/python/test_h5_lfb_dstalign.py` runs the macro text from the fork commit that
+  way: exact rows, no misaligned access, and the old macros caught.
+
+### 2026-12-16 (15:52) - V5 6000 (clean-room lane): the first scaler-writing AA resolve filters on a 4-chip board - Quincunx-class `qx_sharp` (chip 1) and `qx_smooth` (chips 1 and 3) - ran ACTIVE in every cell at cfg 7, were restored and read back at every close, and nothing froze (attended)
+
+- **What was at risk:** the filter sets feeder chips' overlay scalers to H+V bilinear with a
+  second-line fetch - a video state never run on a V5 6000 - and one slave video-timing field has
+  hard-frozen this PC before (the `cfgSliAaMisc` `vga_vsync_offset` entry). Rounds B and C, the first
+  run of each filter, ran with the user at the box: our h5 Glide `13812fea` (fork
+  `retro3dfx-quincunx` `1addbe8`) as `system32\glide3x.dll`, each round on its own clean boot,
+  `Diag\SliAA` armed for that round only and read back 0 after.
+- **Result:** every cell's `C:\glideaa.log` reads the filter active (B: chip 1, 5 register writes;
+  C: chips 1 and 3, 10 writes), no `BOARD STATE CHANGED`, every close restored the stock scaler and
+  read it back; the agent answered throughout. Quake III 1024x768x32 25.2 / 25.4 fps, 800x600x32
+  46.5 / 46.7, 1024x768x16 57.3 / 57.5 (B / C).
+- **Not shown:** the filter's cost - control round A has not run, these cells carry
+  `FX_GLIDE_TRACE=2` and ran on the ICD 0.1.94 T&L-reuse build `79ebc029`, and the plan's 32.9 fps
+  reference ran on another ICD; and the picture - it exists only at scan-out, so no screenshot can
+  show it, and the user's verdict on the CRT is not recorded yet.
+- **So:** per the plan, rounds A, D, E and F may now run unattended. Glide 094 carries this filter;
+  its own first filter rounds stay attended (a different build, `impl-glide094.md` section 7).
+- Evidence: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1216/quincunx/` on branch
+  `worktree-quincunx` (`fde2e6c7`), which reaches master with Glide 094.
+
+### 2026-12-16 (afternoon) - V5 6000 (clean-room lane): our h5 Glide's on-screen statistics (`FX_GLIDE_OSD`, fork branch `retro3dfx-osd` `60f2a0e`, not yet on silicon) - GetAsyncKeyState's high bit never sees the agent's UIKEY; a separate string literal's leading byte is the linker's choice; the C triangle setup never counted grDrawTriangle; code after TRISETUP costs its tail call; fogMode is per chip under AA; an md5 reproduces only at the same output path
+
+- **`GetAsyncKeyState`'s high bit ("down now") alone cannot see a press and release that both fall
+  between two polls.** The agent's `UIKEY` sends `keybd_event` down and up back to back
+  (`retro-agent/agent/src/input.c` `send_key_press_ex`), and a human tap shorter than a frame (DOOM 3
+  runs ~10 fps on the V5) is gone by the next swap: a once-per-swap hotkey on that bit reads "0 toggles"
+  while working exactly as written. Use the low bit ("pressed since the last read") too: a press = down
+  now and up at the last poll, OR up now, up at the last poll and pressed since. Read the key once when
+  the session opens - the low bit stays set from a press long before (nobody read it), and would
+  toggle at the first swap. The low bit is global: any reader of that key clears it (Win32's own
+  caveat), so a game that polls the same key takes quick taps first. Found by the review of
+  `7889f81`; fixed in `60f2a0e` (`gosd.h` `gosd_key_press`/`gosd_key_poll`/`gosd_key_prime`).
+- **A separate string literal's leading byte is the linker's choice.** In both `7889f81` builds the
+  linker put `"RETRO3DFX_CAP:FX_GLIDE_OSD=0"` straight after `gosd_frame_name`'s six-pointer table
+  (the byte before it `0x62`, the image base's high byte), and the 3dfx Control Panel (2.3.0
+  `ctl_caps_collect`) takes a marker only after a NUL: 11 of the 12 markers were visible. Capability
+  markers belong in ONE array that starts with a NUL and separates every marker with one
+  (`"\0RETRO3DFX_CAPS 1" "\0RETRO3DFX_CAP:..." ... "\0"`, `__attribute__((used))`) - every marker
+  then has its own NUL before it wherever the linker puts the array. `retro3dfx-quincunx` hit the same
+  with `hwcaaf.c` (a `0xff` before a marker). Panel 2.4.0's binary-lookback rule happened to accept
+  the pointer-table case; a table whose bytes are all text would hide the marker from it too.
+- **Our h5 Glide's C triangle setup never counted `grDrawTriangle`** - the asm setup does
+  (`xdraw2.asm`, `STATS 1`), so `grGet(GR_STATS_TRIANGLES_IN)` misses every independent triangle in the
+  C build (the one `.124` runs), and our ICD's indexed path (DOOM 3's) is all independent triangles.
+  The OSD counts it only while `FX_GLIDE_OSD=full` is live (`GR_OSD_TRI`).
+- **Code placed AFTER `TRISETUP(a, b, c)` in `grDrawTriangle` turns its tail `jmp` into a call plus a
+  re-push** (objdump): a per-triangle hook goes BEFORE the setup call, where the C build keeps `jmp *%eax`.
+- **Under anti-aliasing `fogMode` is written per chip** (`distate.c`, the dither rotation), so its
+  shadow does not equal what each chip holds and a broadcast restore from the shadow would flatten it.
+  Anything that saves and restores registers at swap time must leave `fogMode` alone under AA (the OSD
+  refuses AA sessions outright); `_grLfbLock`'s `fbzMode` is the other register written behind its
+  shadow (the OSD skips a frame with an LFB lock held).
+- **A Glide DLL's md5 reproduces only at the same absolute output path.** `--enable-auto-image-base`
+  derives the image base from the output file name given to the linker (`build-stack.sh`'s
+  `dual_abi_relink` passes the checkout's absolute path), so a rebuild in another checkout relocates the
+  whole image (ImageBase `0x681c0000` against `0x626c0000`, 18,353 bytes different, imports and exports
+  identical); at the same path a rebuild still differs in 6 bytes (the COFF and export-directory
+  timestamps, the header checksum). Check a deployed file against the md5 of the file that was copied;
+  compare builds by imports, exports and disassembly.
+- Builds of `60f2a0e` (retro-agent `worktree-glideosd` `voodoo-cleanroom/out/`): C variant
+  `glide3x_h5_osd.dll` md5 `6de3cc7d` (the one to test), asm variant `700c4f9f`. Tests:
+  `retro-agent/tests/native/test_h5_glide_osd.c`, `tests/python/test_h5_glide_osd.py` (it runs the
+  panel's own scanner over every built OSD DLL). Design note and hardware plan:
+  `retro-agent/voodoo-cleanroom/docs/research/doom3-v5/impl-glideosd.md`.
 
 ### 2026-12-16 (afternoon) - dev host `.132`: with the RTX 5090 off the bus, the GDM greeter ending wedged systemd-logind holding the console lock; the journal died and no system service could start, while every fleet service kept running (host, not a driver lane)
 - **Trigger, 12:38:** the greeter's session ended, and its VT went back to text mode. fbcon rides on the dead card's fbdev: `/proc/fb` lists only `nvidia-drmdrmfb`, and `nvidia_drm fbdev` defaults to 1. So logind spins in `EvoCheckNotifier`, holding `console_sem`. This is the 09-28 signature 2 chain, but with no reboot involved.
