@@ -14,6 +14,43 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-16 (21:30) - V5 6000 (clean-room lane): ICD 0.1.94 ran on `.124` at parity with r10 in the same boot; the DOT3 palette is no longer where DOOM 3's frame goes; face mode drew its cube draws with nothing dropped, but the plan's capture frames hold no sky
+- **The release (fork master `867a435`, DLL `679f8c11`) against r10 `def82204`, one boot**, cfg 5 (4 chips,
+  no AA), 32-bit, all ours, the ICD as the system ICD, stock DOOM 3 1.3 `demo1`: bump mapping 11.6 = 11.6
+  fps at 640x480 (A-B-A-B `RETROGL_DOT3PAL` `fast`/`0`: 11.6/11.5/11.6/11.5), 9.5 against 9.4 at 1024x768,
+  default normal maps 12.4 = 12.4, bump pass skipped 13.5 against 13.3; Quake III 1024x768x32 121.6
+  against 122.1. Every cell ran, every DOOM 3 context was destroyed cleanly, and every counter the plan
+  reads came out as predicted (0 DOT3 states dropped by the vertex-mode gate, 0 point/line runs - the
+  final review's fix - 0 offsets left to the per-triangle path, one 47-marker `caps:` line).
+  Evidence: `retro-agent voodoo-cleanroom/vcr-kmd/evidence/perf_1216/icd094/README.md`.
+- **The palette speed-up is real and small: 5.6 % fewer palette downloads (747,427 against 791,379 per
+  demo run) for +0.1 fps** - and `RETROGL_DOT3PAL=nodl`, which sends 188 downloads in the whole demo
+  (a deliberately wrong picture; the palettes are still built), reads only 11.8. So on this Athlon XP the
+  downloads that remain cost at most ~0.2 fps of DOOM 3's 11.6, and the cheaper builds plus the fewer
+  downloads gave 0.1: look elsewhere for the next gain.
+- **`RETROGL_CUBEMAP=face` costs nothing at 640x480** (four 11.6s, A-B-A-B; 9.4 against 9.5 at 1024x768)
+  and drew 4,512 cube draws (320,114 triangles, 99,172 split along face edges into 209,754 pieces) with
+  every drop counter 0. **Do not compare its count with `skip`'s 4,752 dropped one for one**: `skip`
+  counts a draw before T&L, face mode at its render start, so a cube draw T&L clips away entirely is
+  only in `skip`'s count (the likely 240; not checked).
+- **The plan's matched-frame captures (demo1 frames 300 / 900 / 1500) hold no sky**, so they cannot show
+  whether face mode's skies are right - only that nothing else changed: `face` is within 4 levels of the
+  defaults at 900, and at 1500 within 7 everywhere outside one window at the right edge, where it adds a
+  sheen the defaults lack - most likely the first cube-mapped glass reflection on screen, not yet
+  judged. Judging the sky needs a capture at frames that look at it. The captures also DRIFT: `def` and
+  `reuse`, which draw the same picture, caught the player's hand a few frames apart at 1500; and at 300
+  `face` and `reuse` (pixel-identical to each other) are both brighter than `def` and `pal0` on 22 % of
+  the pixels, every one brighter and none darker - two switches with nothing in common giving one
+  picture, so most likely a light caught at another moment, not what they draw. Compare a pair pixel
+  for pixel only where the two runs reached the same frame, and check a difference against a third
+  capture before reading it as the switch's.
+- **Landing the ICD needed the panel in the same push**: the 47 markers overflow panel 2.3.0's 1,536-byte
+  list (it then offers no gated choice), so panel 2.4.2 (8,192) landed with it, its pinned `fxcaps.h`
+  copy re-pinned to `867a435`. The SHARE still holds 2.3.0 and the agent's `fxpanel_ensure` copies the
+  share's panel onto every 3dfx box: do not open the panel on a box running 0.1.94 until 2.4.2 is
+  deployed there (`push_3dfxctl.py --deploy --hold`) or published.
+
+
 ### 2026-12-16 (night) - ICD 0.1.94 final review (clean-room lane, off-box): a deferred drawer under a per-primitive state, an edge order by index, a render-start decision that sees the previous draw, and two guards that could not fail
 - **A binner that draws LATER draws under whatever raster state is current THEN.** `RETROGL_CUBEMAP=face`
   bins a draw's triangles and drew them at the render finish; the auditfix group made the cull mode and
