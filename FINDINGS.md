@@ -14,6 +14,32 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-17 (04:40) - V5 6000 (clean-room lane): ICD 0.1.95 is FASTER in DOOM 3 (12.1-12.2 fps against 0.1.94's 11.7) because DOOM 3 no longer uses vertex buffers - released; a test pin that lands before its fork release fails every checkout but the one that landed it
+- **Timed against 0.1.94 in one boot** (cfg 5; retro-agent
+  `voodoo-cleanroom/vcr-kmd/evidence/perf_1217/d3sky/round_095/`, `round_095_ref094/`): DOOM 3 demo1,
+  640x480x32 with bump mapping, 12.1 (warm) / 12.1 / 12.2 fps against 11.7; with `RETROGL_VBO=1`
+  (vertex buffers offered again) 11.7 - exactly 0.1.94. 1024x768 9.6 (0.1.94: 9.5 on 12-16). Quake III
+  1024x768x32 121.9 / 122.0 against 121.9 / 121.9.
+- **On this CPU-T&L stack a vertex buffer is a cost, not a saving.** The ICD transforms on the CPU, so a
+  buffer object is ordinary memory reached through one more indirection, and DOOM 3 with its own
+  vertex cache in client memory runs about 3.5 % faster as well as drawing the right colours. Withholding
+  the extension was chosen for correctness; it is also the speed answer. Side effect: transformed-vertex
+  reuse (`RETROGL_TNL_REUSE`, keyed on buffer objects only) has nothing left to key in DOOM 3.
+- **Released 2026-12-17:** fork `retro3dfx-gl` master fast-forwarded `867a435` -> `d966fc8`, the main
+  tree's clone moved with it. `.124`'s system ICD stays 0.1.94 until the box's queue ends.
+- **A test pin copied from an unreleased fork branch breaks every checkout that reads the MAIN clone.**
+  ICD 0.1.95's tests landed with `tests/native/fxcaps_pin.h` copied from the 0.1.95 branch while the main
+  tree's `retro3dfx-gl` clone was still on 0.1.94; the landing's own suite ran in a worktree whose clone
+  WAS the branch, so it passed there and failed everywhere else
+  (`test_the_pin_is_the_forks_fxcaps_byte_for_byte`). **Run the suite in a clean worktree of
+  `origin/master`** - with no clone of its own - before calling a fork-dependent landing green.
+  `fork_source_support.PENDING_ICD_PIN_REF` now lets a pin name its pending branch, and a test fails once
+  the main clone is past it.
+- **3dfx Control Panel 2.4.4** (built, NOT published): a Vertex buffers row for `RETROGL_VBO`, and the
+  Reuse, Cube maps and On-screen statistics helps say what ran on `.124`. The Reuse help became the
+  longest (1,008 of the 1,023 characters Wine's tooltip shows), so the on-box XP tooltip check moved to
+  it - and a test now ties DEPLOY.md's check to whichever help is longest.
+
 ### 2026-12-17 (03:55) - V5 6000 (clean-room lane): ICD 0.1.95 on `.124` - no crash at either of 0.1.94's viewpoints, the guard catches DOOM 3's colour slip on its first draw but a guard alone cannot give DOOM 3 its right colours; DOOM 3 ended by itself at `delta1` once (unexplained); DIRLIST times are UTC
 - **0.1.95 (`67f20412`, fork branch `retro3dfx-095-vboguard` `d966fc8`) ran both crash viewpoints with no
   crash** (cfg 5, 4 chips, no AA). Face mode took all five sky viewpoints - `delta1`'s sky through the
