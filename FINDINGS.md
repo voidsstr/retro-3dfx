@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-17 (11:15) - V5 6000 (clean-room lane): our own Glide 2 (g2on3) beats AmigaMerlin's translator in UT99; the glass offset is ALL FXT1
+
+- **The glass offset is settled.** With `RETROGL_TEXCOMPRESS=0`, face mode's t bias drops from
+  -0.026 to 0.000, and the x 448-455 error from -0.157 to -0.006. Face mode's coordinates are right.
+  The whole error came from Mesa 6.2's FXT1 MIXED0 encoder.
+  - Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1217/d3ref/out/st_nocomp_1700_097.txt`.
+  - A replacement encoder is on fork branch `retro3dfx-098-fxt1` `5dbd112`. On the host it takes
+    uvid's G bias from -5.35 to +0.08 and adds +3.86 dB on real textures, but encodes 12.6x slower.
+    The on-box A/B is next.
+- **g2on3 runs UT99 436 GlideDrv on the V5 6000, 2.5-3.1 % faster than AmigaMerlin's
+  `glide2x.dll`.** g2on3 is our Glide 2 → Glide 3 layer over our h5 glide3x (fork branch
+  `retro3dfx-g2on3` `79983c9`).
+  - Speeds: 65.4/66.0 vs 63.8/64.0 fps at 1024x768x16, and 67.2 vs 65.3 at 800x600x16. Same boot,
+    cfg 5.
+  - Both arms load the same DAC ramp, and the menu pictures show the same scene in the same colours.
+- **Trap:** the bench's `versions.json` lists only the system32 `glide2x.dll`, so a game-local
+  shadow is invisible in it. UT's own log line `Found Glide: <version string>` names the DLL that
+  actually loaded. Evidence: `.../perf_1217/g2on3/README.md`.
+
 ### 2026-12-17 (10:30) - V5 6000 (clean-room lane): DOOM 3's glass "t offset" is mostly the FXT1 texture store, not coordinates - Mesa 6.2's FXT1 encoder chooses block endpoints along ONE channel and loses the others' detail
 
 - **Swap the channels before you blame the coordinates.** With a uvid cube set (R = s, G = t) the
