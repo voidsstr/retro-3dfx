@@ -14,6 +14,22 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-18 (11:30) - V5 6000 (clean-room lane): ICD 0.1.99 makes face mode DOOM 3's default at no cost; our own Glide splash replaces AmigaMerlin's 3dfxSpl3.dll
+
+- **ICD 0.1.99:** fork master `7018a68`, built `b28e5e02`, `.124`'s system ICD since 11:05.
+  - In one boot against 0.1.98, with `RETROGL_CUBEMAP` unset in both: DOOM 3 640x480x32 with bump
+    mapping 12.1 = 12.1 fps; Quake III 1024x768x32 compressed 133.4 vs 133.5.
+  - DOOM 3's own ICD log reads `RETROGL_CUBEMAP=doom3 (face: in RETROGL_EMULATE's scope)` and
+    4,510 cube draws face by face.
+  - **Trap:** `C:\retrogl.log` belongs to the LAST GL process. A bench round with shots runs Quake II
+    and Quake III afterwards, so read the log after a DOOM 3-only cell.
+- **vcrsplash** (fork `retro3dfx-splash` `b75f3e7`, `3dfxspl3.dll` `ea54675a`, original art, 8 KB,
+  kernel32 imports only) replaced AmigaMerlin's 1.1 MB plugin. AmigaMerlin's is kept as
+  `3dfxSpl3_am31.dll`.
+  - It loads into UT 436 (`tasklist /m`), and the game's frames afterwards match AmigaMerlin's arm.
+  - The 1.6 s animation itself has not been photographed on the card: fbshot is too slow to land
+    inside it.
+
 ### 2026-12-18 (09:55) - V5 6000 (clean-room lane): our Glide 2 (g2on3) is `.124`'s system32 glide2x.dll; never take the focus from a fullscreen UE1 game
 
 - **Swap.** g2on3 `2902ff25` replaced AmigaMerlin's `glide2x.dll` in system32. AmigaMerlin's is kept
