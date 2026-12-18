@@ -14,6 +14,20 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-18 (09:55) - V5 6000 (clean-room lane): our Glide 2 (g2on3) is `.124`'s system32 glide2x.dll; never take the focus from a fullscreen UE1 game
+
+- **Swap.** g2on3 `2902ff25` replaced AmigaMerlin's `glide2x.dll` in system32. AmigaMerlin's is kept
+  as `glide2x_am31.dll` (`a0d0841a`), so rollback is one FILECOPY and needs no reboot.
+- **Launcher runs.** UT 436, Unreal Gold and Deus Ex each ran from its own desktop launcher. Each
+  game's log names `g2on3 0.1`, and each frame was checked with `fbshot --clut` on four chips.
+  Unreal Gold's 320x200 open, shutdown and re-open passes on BOTH translators in the same session:
+  the AmigaMerlin hang recorded 2026-09-28 does not reproduce on vcr-kmd + Glide 094 C.
+- **Trap.** `Assertion failed: RenDev` from `UWindowsViewport::EndFullscreen <- WM_KILLFOCUS` was
+  our own test starting the next launcher's console while Unreal was still up. Any window that
+  takes the focus kills a fullscreen UE1 game. Wait for the previous title's process to be gone
+  before starting the next.
+- **Evidence:** retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1218/g2on3_sys32/`.
+
 ### 2026-12-17 (12:51) - V5 6000 (clean-room lane): ICD 0.1.98 ships the new FXT1 encoder - same fps, same load time, glass bias gone
 
 - **The encoder costs nothing visible on the box.** It is 12.6x slower on the host, but in one boot
