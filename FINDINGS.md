@@ -14,6 +14,32 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-19 (15:10) - Voodoo 2 (clean-room lane): why our Glide 3 trailed 3dfx's under 3dfx's own OpenGL ICD - a packet 86Box sizes differently, and COMMAND_TRANSPORT
+
+- **Packed colour with alpha but no RGB.** Glide 3's `_grRebuildDataList` set the packed-colour bit
+  for a vertex layout with alpha and no `SST_SETUP_RGB`. The chip reads one colour word per vertex
+  for that packet; 86Box reads none. So 86Box read every vertex one word early, and Quake II
+  through `3dfxvgl` stopped at its first triangle ("Bad CMDFIFO packet 437fffff"). 3dfx's shipped
+  glide3x never sends that combination (none in 64 FIFO snapshots). Fix: set RGB too (fork
+  `voodoo2-g3` `be6b321`). Found by reading the frozen emulator's FIFO with
+  `voodoo-cleanroom/voodoo2/tools/vmsup.py`.
+- **COMMAND_TRANSPORT.** `3dfxvgl.dll` (3.02.02 kit) writes its own 4-vertex strips into the FIFO
+  only when `grGetProcAddress("grCommandTransportInfoExt2")` answers. 3dfx's glide3x 3.03.00 has
+  it; the GPL source does not, so the ICD fell back to one `grDrawTriangle` per triangle, 7%
+  slower.
+  - The ABI is the first eleven fields of `struct cmdTransportInfo`, in the order the H5 Glide 3
+    header marks as exposed.
+  - MakeRoomExt2 is `__stdcall`.
+  - The ICD calls InfoExt2 again after each batch of state changes and ignores the result. That
+    call is where Glide must flush its lazily-held state.
+  - Fork `26547be`, in the Win98 86Box VM: Quake II through `3dfxvgl` went from 33.2 to 35.4 fps,
+    against 3dfx's 35.7. With `FX_V2_CMD_TRANSPORT=0` it ran 32.9. The FIFO now holds the same
+    kinds of packet as under 3dfx's Glide.
+- **Trap:** in the VM, an `FX_V2_SHOT` swap number is not a demo frame. Loading swaps vary between
+  runs, and Quake II's timedemo interpolates by real time, so comparing pixels across runs
+  compares different frames.
+- Neither change has been run on `.243` yet.
+
 ### 2026-12-18 (11:30) - V5 6000 (clean-room lane): ICD 0.1.99 makes face mode DOOM 3's default at no cost; our own Glide splash replaces AmigaMerlin's 3dfxSpl3.dll
 
 - **ICD 0.1.99:** fork master `7018a68`, built `b28e5e02`, `.124`'s system ICD since 11:05.
