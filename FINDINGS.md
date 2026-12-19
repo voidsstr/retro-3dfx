@@ -14,6 +14,38 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-19 (16:00) - clean-room lane: a splash plugin beside the game beats ours in system32; DOOM 3's launcher never asked for paletted normal maps; a validation skip with nothing to skip; why vertex mode darkens a lit wall
+
+- **Glide finds its splash plugin with LoadLibrary, so the game's own folder wins over system32.**
+  The library shipped AmigaMerlin's `3dfxspl*.dll` beside Carmageddon 2 (all three) and Unreal Gold
+  (`System\3DfxSpl2.dll`, the exe's folder). Those titles showed AmigaMerlin's splash while our
+  `vcrsplash` sat in system32. Since 2026-12-19 the library ships them only as `<name>.game`
+  (md5-pinned, `stage-fleetres.py` `SPLASH_MD5`), every launcher deletes a live copy, and the
+  validator fails a live `3dfxspl*.dll` in any title. Published; the hardware check is pending.
+- **DOOM 3's machine-spec default (`image_useNormalCompression 2`) builds the bump maps as RXGB DXT5.**
+  Our ICD lights only a PALETTED normal map per pixel (`fxd3_classify`). An RXGB one goes to the
+  untextured per-vertex path (`fxd3_vonly`), so a lit wall keeps its colour and loses its relief.
+  Every V5 bump row ran with `image_useNormalCompression 1`; the staged launcher never set it, so a
+  game started from the desktop lost the relief. It now does, as a `+set`, only where `vcrmp` runs
+  and `retroicd` is the system ICD. `+set` survives the first run: id Tech 4's `InitGame` re-applies
+  the command line after the machine-spec pass and the config files. Published; the hardware check
+  is pending.
+- **`RETROGL_TEXREVAL` (ICD candidate, rejected on `.124`).** It skipped `fxCheckIsInHardware`,
+  `fxDDChooseRenderState` and `fxChooseVertexState` when a texture-state update changed nothing they
+  read. Measured: DOOM 3 640x480 bump 11.8 / 11.8 fps either way, Quake III and Quake II within 0.1 %.
+  The ICD's own counters say why: over 2,148 frames of demo1 only 6,749 of 3.3 million hardware
+  checks could be skipped (0.2 %). DOOM 3's texture updates nearly always change something those
+  validations read. Do not retry this idea. Fork branch `retro3dfx-texgen` (`c4bbd9e`, `db9b3d2`);
+  evidence `voodoo-cleanroom/vcr-kmd/evidence/perf_1219/icd100/` in retro-agent.
+- **In vertex mode a big lit triangle is darker in the middle (a model; no driver change yet).**
+  Vertex mode puts the DOT3 term computed at each vertex in the iterated alpha, which Glide
+  interpolates linearly; the reference renormalises the light vector per pixel. A host model
+  (`tests/native/test_d3_lightterm_split.c` in retro-agent) gives a lit-area ratio of 0.73 with the
+  light half a quad above the middle (the worst pixel 0.58), and pixels up to 1.40 times too bright
+  with the light close to one vertex. Splitting a triangle into four at its edge midpoints, at most
+  twice, with the light vector at each midpoint taken from its endpoints, brings the lit-area ratio
+  within 3.5 % at every tested light (0.98 and 0.99 for those two). The ICD change is next.
+
 ### 2026-12-19 (15:10) - Voodoo 2 (clean-room lane): why our Glide 3 trailed 3dfx's under 3dfx's own OpenGL ICD - a packet 86Box sizes differently, and COMMAND_TRANSPORT
 
 - **Packed colour with alpha but no RGB.** Glide 3's `_grRebuildDataList` set the packed-colour bit
