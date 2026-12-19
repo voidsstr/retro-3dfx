@@ -14,6 +14,35 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-19 (18:20) - V5 6000 (clean-room lane): DOOM 3's bump pass MULTIPLIES the destination alpha, so ICD candidate RETROGL_LIGHTSPLIT revision 1 cut nothing; Mesa 6.2's clipper reuses its clip slots for every primitive
+
+- **DOOM 3's ARB bump pass is `GL_DST_ALPHA, GL_ZERO`, into the alpha alone.** In
+  `RB_ARB_DrawInteraction` the falloff pass stores the attenuation in the destination alpha (`ONE,
+  ZERO`, depth `EQUAL`), the bump pass multiplies it by the DOT3 term (`DST_ALPHA, ZERO`, colour
+  mask alpha only) and the diffuse pass reads it (`DST_ALPHA, ONE`). Revision 1 of the light split
+  (`0.1.100-lsplit1`, build `684ac267`) drew each cut triangle whole and its pieces over it, which is
+  right only for a draw that overwrites; it therefore refused any blend that reads the destination,
+  and its comment assumed the bump pass was `ONE, ZERO`. On `.124` it refused all 905,207 DOT3 draws
+  of demo1: 12.0 / 12.0 fps at 640x480 and 9.5 / 9.5 at 1024x768, the frames identical except for
+  the light flicker. **Read a pass's blend from the engine's source (id's GPL release,
+  `draw_arb.cpp`) or a GL trace OF THAT PATH before designing around it** - the r14 trace in
+  retro-agent (`docs/research/doom3-v5/r14-doom3-frame-gltrace.md`) is a no-bump frame and has no
+  bump pass in it at all.
+- **Revision 2 (fork `b102002`, test build `725ed4b5`) draws every pixel once, so any blend is
+  right.** An edge is cut only when exactly one triangle of the draw runs it each way round, both
+  facing the same way and both at least 2 px high over their longest edge. The two triangles round
+  the same midpoint, so the pixels between it and the edge's line only change hands. Outline and
+  silhouette edges, an edge two triangles run the same way (a fin, a doubled face) and a thin
+  triangle's edges stay whole, and nothing is drawn under the pieces. A host model of the chip's
+  rasterizer (1/16 px vertices, top-left rule; `tests/native/test_icd_lightsplit.c`) over 189 lights
+  counts 0 pixels covered differently, against 219 for revision 1's rule, 7 when the facing is
+  ignored and 78 when a doubled face is not counted. The `.124` gate is running.
+- **Mesa 6.2's clipper rebuilds every clipped primitive's new vertices from `VB->Count`**
+  (`t_vb_cliptmp.h`, `LastClipped = Count`). A driver that keeps a clipped polygon's vertex indices
+  after the call, in a batch drawn later, draws the next clipped primitive's vertices. Revision 1
+  did that and never showed it, because it cut nothing; revision 2 copies the new vertices out as
+  the polygon arrives. The face binner (`fxcube.c`) copies its vertices into its bins and was safe.
+
 ### 2026-12-19 (16:00) - clean-room lane: a splash plugin beside the game beats ours in system32; DOOM 3's launcher never asked for paletted normal maps; a validation skip with nothing to skip; why vertex mode darkens a lit wall
 
 - **Glide finds its splash plugin with LoadLibrary, so the game's own folder wins over system32.**
