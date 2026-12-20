@@ -14,6 +14,40 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (02:00) - V5 6000 (clean-room lane): the ICD's "trilinear dither" drew the nearest mip until it switched Glide's LOD dither on; culling in the ICD gains nothing; batching triangle lists in h5 Glide gains 2.3% in RtCW
+
+**Measured on `.124`, cfg 5 (4 chips, no AA), each against its own reference in the same boot**
+(`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1219/{cull,trilin}/README.md`,
+`.../perf_1220/trilist/README.md`).
+- **`RETROGL_TRILINEAR=dither` was inert in candidate 0.1.101-cull2.** Its frames were bit-identical
+  to the nearest-mip frames in Quake III and RtCW, at 16 and 32 bpp. Selecting
+  `GR_MIPMAP_NEAREST_DITHER` is not enough. h5 Glide sets the chip's `SST_TLODDITHER` only while
+  `allowLODdither` is on, and `grSstWinOpen` turns it off (gsst.c). The ICD's own
+  `grEnable(GR_ALLOW_MIPMAP_DITHER)` sits under `#if 0` in fxdd.c, as 3dfx and Mesa left it.
+  - Candidate **cull3** calls `grEnable` only in dither mode. Now 151,395 pixels differ in Quake III at
+    32 bpp: the hard line where the floor changes mip level becomes a band of stipple.
+  - It costs **1.5%** (Quake III 32 bpp), **2.4%** (RtCW 16 bpp) and **8.6%** (RtCW 32 bpp, the
+    fill-bound cell). It stays opt-in, and the default is the user's decision.
+  - **A speed A/B of a picture setting must first prove the pictures differ.** The cull2 round's
+    "free trilinear" was the bench's own spread.
+- **`RETROGL_CULL=1` (the ICD drops back faces before Glide sees them) is rejected.** It dropped 29.6%
+  of RtCW's triangles, and no cell moved: RtCW 1024x768x16 read 100.3-100.8 against 100.7-101.0, and
+  Quake III 152.1-152.6 against 152.3-152.5. Glide's own cull of those triangles was already cheap. So
+  the 1.4 ms a frame to Wicked3D is not the triangles Glide receives only to throw away.
+- **h5 Glide TRILIST (`FX_GLIDE_TRILIST`, fork branch `retro3dfx-094g-trilist` `4fcb241`) sends a
+  `GR_TRIANGLES` vertex array as 15-vertex packets, not one `grDrawTriangle` per triangle.**
+  - Speed: RtCW 1024x768x16 **+2.3%** (103.1/103.4 against 101.2/100.7). Quake III 32 bpp and RtCW
+    32 bpp are within the spread.
+  - Checked off the box: the list's cull arithmetic compiles to the same SSE instructions as the
+    setup's, and it writes the same words.
+  - Pictures: no difference that TRILIST makes. The frozen Quake III frame (32 bpp) differs from a
+    reference run by one to three rows in 3 of 9 runs with it on, and in 3 of 8 with it off, the
+    deployed path. Every 16 bpp pair is identical.
+  - **One pixel run per arm proves nothing on that frame.** Two early single-row differences with the
+    list on looked like a defect until the off arm showed the same rate. Interleave several runs per
+    arm and compare the rates.
+  - Not deployed. The gate is the other titles that reach `grDrawVertexArray` through this Glide.
+
 ### 2026-12-19 (23:30) - V5 6000 (clean-room lane): Wicked3D's RtCW lead is our ICD's CPU work, and its corner picture is its own request
 
 **Measured on `.124`, one clean cfg 5 boot, five rounds** (`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1219/rtcw/README.md`).
