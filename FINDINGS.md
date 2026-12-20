@@ -14,6 +14,27 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (12:00) - Voodoo 2 lane / staged library: a Quake II renderer set in `fleetres.cfg` is too late, so the Win9x shortcuts drew with whatever the last run saved
+
+- **Quake II 3.20 loads its renderer in `VID_Init`, BEFORE `autoexec.cfg` runs.** The order is
+  early `+set`s, `config.cfg`, the early `+set`s again, `VID_Init`, then `CL_Init`'s autoexec, which
+  is where every staged title's `fleetres.cfg` is exec'd. After that the renderer restarts only when
+  `vid_ref`, `gl_mode` or `vid_fullscreen` changed; a `gl_driver` change alone restarts nothing. The
+  staged `autoexec.cfg` comments say the opposite ("exec-ed before VID_Init"), and they are wrong.
+- **What it cost.** Measured in the W98BUILD VM with the library's own launchers, after planting the
+  `config.cfg` another run leaves behind and starting the real desktop shortcut
+  (`retro-agent voodoo-cleanroom/voodoo2/results/20261220-113925_vm-q2launcher-latedriver`). After
+  a run of 3dfx's Voodoo 2 ICD, the "Quake II - 3dfx Voodoo" shortcut drew with `3dfxvgl`
+  (`GL_RENDERER 3Dfx/Voodoo2/2 TMUs/4 MB/stand-alone`), not the MiniGL it asks for. After a Voodoo
+  run, the software shortcut loaded the MiniGL first. The bench had the same bug and was fixed
+  earlier the same day.
+- **Fix: the renderer goes on the start line as early `+set`s**, as SiN's Win9x launchers always
+  did. `fleetres.cfg` keeps the same values, so nothing restarts. All four Win9x Quake II launchers
+  (`Quake2Win9x` x2, `Quake2Complete`'s two packs) now come from `scripts/fleet/stage-win9x.py`;
+  `Quake2Win9x`'s were hand-staged. Test: `tests/python/test_win9x_voodoo.py`.
+- **Check any id Tech 2 launcher this way:** what does `config.cfg` hold before it starts? A
+  renderer named only in a cfg the autoexec runs reaches `VID_Init` only on a fresh box.
+
 ### 2026-12-20 (11:10) - Voodoo 2 lane: a third of the triangle FIFO words are a vertex the setup unit already holds; 86Box's setup unit is not the chip's, and xos.inc's `ret` is RET 12
 
 - **The saving.** Glide 2 sends every `grDrawTriangle` as a three-vertex packet 3. A one-vertex
