@@ -14,6 +14,36 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (03:20) - V5 6000 (clean-room lane): our splash photographed on the card; Unreal Gold's "ignores WM_CLOSE" is GlideDrv failing to go windowed
+
+- **Our vcrsplash on the card, for the first time.** The splash plays for about 1.6 s straight
+  after the board opens, and every earlier capture came too late. A batch on the box ran plain
+  `vcrctl fbshot` reads back to back while Carmageddon 2 started.
+  - Plain reads only: with an overlay up, a read without `--clut` reads no colour table, so it
+    cannot race Glide's gamma load at open.
+  - The frame read during the open stopped with "the SLI units changed during the read".
+  - The next frame spans 8 flips and shows the animation's opening phase: the amber and green
+    squares coming in from the lower corners.
+  - One frame per launch is what this gets. Method: `splash_loop.py`.
+- **Unreal Gold does not ignore WM_CLOSE.** Every run since 2026-12-18 logs `WM_DisplayChange`,
+  `WM_KILLFOCUS`, `EndFullscreen`, then a Glide close and reopen. That includes AmigaMerlin's
+  translator. INFERRED: the harness's WM_CLOSE sets this off.
+  - Read after the game ended, the log shows the reopen at the windowed viewport's 800x600.
+  - Then `3d hardware initialization failed`, `Assertion failed: RenDev` (`WinViewport.cpp`
+    1938), a critical error and `appExit`.
+  - UE1's GlideDrv cannot render windowed, and Unreal Gold has no software fallback.
+  - So **quit a UE1 Glide title through the game**: its menu, `exit` at the console, or UT's F10
+    `Exit` bind. Never use WM_CLOSE, and expect alt-tab to take the same path. It is not a g2on3
+    fault.
+- **Library fix B3 holds on `.124`.** Carmageddon 2 and Unreal Gold were purged and resynced
+  (state done, 227/227, failed_files 0). Both run from their launchers on g2on3, our h5 Glide and
+  our splash, with no AmigaMerlin plugin loaded.
+- **GAMESYNC never deletes, so the fix's leftovers stay.** Five other boxes had the fixed launchers
+  and still the old live plugin copies; those were deleted.
+- **Glide 2 has no "32 bpp" arm to test.** GlideDrv renders 16-bit whatever is asked, and `.124`'s
+  desktop is already 32-bit. Every g2on3 measurement so far already ran in that configuration.
+- Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1219/library_b3/`.
+
 ### 2026-12-20 (02:55) - V5 6000 (clean-room lane): AmigaMerlin's `3dfxSpl2.dll` retired on `.124`; nothing loaded it, and four Glide 2 titles are unchanged without it
 
 - **Every AmigaMerlin file still on `.124` is byte-for-byte AmigaMerlin 3.1-R11.** That covers the three
