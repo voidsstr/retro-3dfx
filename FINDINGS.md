@@ -14,6 +14,31 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (02:30) - Voodoo 2 (clean-room lane, bench tooling): "Quake II hangs on exit after a timedemo" was the bench never asking it to quit
+
+- **Retail Quake II 3.20's `SV_Map` sets `nextserver` to "" for any map name without a `+`, and
+  `demomap` goes through `SV_Map`.** So a `set nextserver "quit"` written BEFORE `demomap` is gone
+  when the demo ends. The server runs `killserver` ("Server was killed." in `qconsole.log`), and
+  the game sits at its console with no server.
+- **Both Win9x bench tools wrote it first** (`glquake_win9x_bench.py`, `voodoo2/v2run.py`). On
+  `.243` that read for weeks as an engine hang "with stock Glide and ours".
+  - The bench killed Quake II on every run, and every kill degraded DirectSound until a reboot
+    (fps 25 to 16.6, then a hang at "Initializing DirectSound").
+  - So the V2 lane rebooted between batches for a bug in its own config.
+- **The fallback made it worse.** It pressed TILDE first, and on a disconnected client
+  `Con_ToggleConsole_f` runs `d1` (the demo loop) rather than opening the console. The `quit`
+  typed next went to a demo.
+- **The V5 lane had found the same thing on 2026-09-25** (`v56k_bench.Quake2.bench_cfg`'s
+  comment). The Win9x tools were written later, from the old order.
+- **Fix:** both tools set `nextserver` after `demomap`, and both fallbacks type `quit` before any
+  TILDE. Measured in the W98BUILD VM: the log ends `==== ShutdownGame ====` and `quake2.exe`
+  exits by itself, sound off and at 22 kHz. `.243` is not yet measured.
+  - Test: `retro-agent/tests/python/test_q2_bench_nextserver.py`. A model of
+    `SV_Map`/`SV_Nextserver` must turn the old order into `killserver`, and every Quake II
+    `bench.cfg` writer in the repo must end with its own command.
+- **When a game "hangs" only after a scripted run, read the last lines of its own log first.**
+  "Server was killed." was in every `qconsole.log`.
+
 ### 2026-12-20 (02:00) - V5 6000 (clean-room lane): the ICD's "trilinear dither" drew the nearest mip until it switched Glide's LOD dither on; culling in the ICD gains nothing; batching triangle lists in h5 Glide gains 2.3% in RtCW
 
 **Measured on `.124`, cfg 5 (4 chips, no AA), each against its own reference in the same boot**
