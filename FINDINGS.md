@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (07:30) - V5 6000 (clean-room lane): our Glide 2 translator beats AmigaMerlin's in Unreal Gold and ties it in Deus Ex; Deus Ex's intro timedemo varies by +-4 % on one boot
+
+- **Result (queue H8).** One clean cfg 5 boot on `.124` (4 chips, 16 bpp, no AA), timed by each
+  engine's own TimeDemo. The arms alternated ours, AmigaMerlin, ours, AmigaMerlin, with
+  `glide2x.dll` staged beside each game, and every cell's log names the DLL that ran.
+  - **Unreal Gold 226, castle flyby.** Our g2on3 ran 180.25 fps at 1024x768 against AmigaMerlin's
+    translator at 175.6 (+2.6 %), and 207.25 against 200.2 at 640x480 (+3.5 %). The arms never
+    overlap: our slowest run is 4.3 fps above AmigaMerlin's fastest.
+  - **Deus Ex 1.112fm, intro.** Ours 134.2, AmigaMerlin 134.4: a tie. AmigaMerlin peaks higher in
+    the lightest frames (366-375 fps against 334-339), which barely moves a 130 s average.
+- **Deus Ex needs four runs an arm.** Both arms spread 129.5-140.3 fps on the same boot, ten
+  times the difference between them, so one Deus Ex cell cannot resolve a change under about
+  8 %. Unreal Gold's flyby repeats within 0.3 fps.
+- **The flyby cycle's real time is not fixed.** Under Wine it was 51.9 s. On the V5 6000 it was
+  48.1-48.9 s at 175-182 fps and 42.7-44.1 s at 200-211 fps, and a faster arm drew more frames a
+  cycle. Size waits from the hardware figures. Each cycle's fps is the engine's own frame count
+  over its own clock, so the comparison stands.
+- Tables: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1220/ue1_timedemo/README.md`.
+
 ### 2026-12-20 (06:00) - Unreal engine 1 saves its ini as UTF-16 once one character is non-ASCII; tools that edit it as latin-1 bytes break the game (fleet favourites agent + V5 bench)
 
 - **What happened.** H8's first Unreal Gold cell on `.124` sat at the game's first-run "Video
