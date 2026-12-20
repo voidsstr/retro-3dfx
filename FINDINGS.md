@@ -14,6 +14,23 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (02:55) - V5 6000 (clean-room lane): AmigaMerlin's `3dfxSpl2.dll` retired on `.124`; nothing loaded it, and four Glide 2 titles are unchanged without it
+
+- **Every AmigaMerlin file still on `.124` is byte-for-byte AmigaMerlin 3.1-R11.** That covers the three
+  whose md5 was never read before: `3dfxSpl2.dll`, `3dfxSpl3_am31.dll` and `glide3x_am31.dll`.
+  So the R11 package on the share (`Utility\Drivers\AmigaMerlin-3.1-R11-xp-x86\`) is a complete
+  rollback for every one of them.
+- **`3dfxSpl2.dll` is now `3dfxSpl2_am31.dll`.** Then came one clean boot. UT 436, Unreal Gold,
+  Deus Ex and Carmageddon 2 each ran from its own launcher.
+  - Each loaded g2on3, our h5 Glide and our splash (`tasklist /m` while it ran), with no AmigaMerlin
+    DLL.
+  - Each rendered through the real colour table (`fbshot --clut`, kind `ramp`).
+- **Unreal Gold's and Deus Ex's intros ignore WM_CLOSE**, with or without the file (2026-12-18 had
+  the same result). A launcher harness that waits for them to close must end them, or it will
+  wait forever.
+- Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1219/am_cleanup/`. Rollback is one
+  FILECOPY back (`h9_spl2.py rollback`).
+
 ### 2026-12-20 (02:30) - Voodoo 2 (clean-room lane, bench tooling): "Quake II hangs on exit after a timedemo" was the bench never asking it to quit
 
 - **Retail Quake II 3.20's `SV_Map` sets `nextserver` to "" for any map name without a `+`, and
