@@ -14,6 +14,33 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (09:50) - Voodoo 2 lane: a Quake II bench run that changed only the GL driver drew with the previous run's, and said nothing
+
+- **The trap.** Quake II 3.20 saves `config.cfg` at every clean quit, and the Win9x benches quit
+  cleanly since the nextserver fix (02:00 the same day). It loads the renderer in `VID_Init` from that
+  file and the command line's early `+set`s. retro-agent's `v2run.py` and `glquake_win9x_bench.py`
+  set `gl_driver` only in `baseq2\fleetres.cfg`, which the staged `autoexec.cfg` execs AFTER
+  `VID_Init`. A `gl_driver` change on its own restarts nothing; a `vid_ref`, `gl_mode` or
+  `vid_fullscreen` change does. So a run that switched between MiniGL (`3dfxgl`) and 3dfx's ICD
+  (`3dfxvgl`) timed the previous run's driver.
+- **How it looked.** In the Win98 SE build VM, a profile of our Glide 3 under `3dfxvgl` came back
+  with no trace, no profile and 33.3 fps: MiniGL over the stock Glide 2. Nothing in the results said
+  so, because `qconsole.log` began at `bench.cfg`, after the renderer, and no run since 01:56 had a
+  `GL_RENDERER` line at all. The repro asked for MiniGL with `config.cfg` holding `3dfxvgl`, and
+  `3dfxvgl` drew (retro-agent `voodoo-cleanroom/voodoo2/results/20261220-093637_vm-repro-latedriver`).
+- **What it would have cost.** `.243`'s A/B plan alternates the two drivers. Seven of its fifteen
+  cells follow a switch and would have timed the other driver. `.243` was dark, so it had not run.
+- **The fix.** The renderer's cvars and `logfile` are early `+set`s on the game's command line, from
+  a batch that cds into the tree, so no `+set basedir` and the line fits COMMAND.COM's 127
+  characters. Each run checks the `GL_RENDERER` line against the driver it asked for and checks that
+  a staged Glide wrote its trace. Both directions proven in the VM.
+- **Still open.** The staged `Quake2Win9x` Voodoo launcher has the same shape. It holds whenever
+  `vid_ref` or `gl_mode` changes. It fails when a player has picked another GL driver in the video
+  menu: the shortcut then keeps that driver. The V5 lane's `v56k_bench.Quake2` has always put the
+  renderer on the command line.
+- Tests: retro-agent `tests/python/test_v2run_proves_its_driver.py` (a start-up-order model that
+  reproduces the bug first), `tests/python/test_glquake_win9x_bench.py`.
+
 ### 2026-12-20 (09:30) - Voodoo 2 lane: a profiler that counts only near a swap still counts a level load, because Quake II's load swaps
 
 - **The trap.** retro-agent's `FX_V2_PROF` (fork `voodoo2-g3`, `swlibs/fxmisc/v2prof.h`) counts a
