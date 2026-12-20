@@ -14,6 +14,32 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-19 (21:45) - V5 6000 (clean-room lane): revision 4 measured no gain, so ICD 0.1.100 releases the light split OPT-IN; a profile written at exit was lost to the bench's 10 s close, unseen
+
+- **Revision 4 (build `1cb0d68b`) on `.124`: DOOM 3 12.0 -> 10.6 fps at 640x480 (A-B-A-B) and 9.5 ->
+  9.0 at 1024x768, the same as revisions 2 and 3.** The edge set's probe misses it removed were
+  7.8 % of the time the switch added in revision 3's profile, ~0.1 fps at most. Same cuts (within
+  0.04 % in the picture run, which is not frame-locked) and the same picture: frames 300, 600, 1800
+  and 2100 identical to revision 3's, and frame 900's difference is a flickering light.
+- **ICD 0.1.100 = the light split, opt-in** (fork `retro3dfx-0100-lightsplit`: `d9b2ed2`,
+  `4488b57`, `0faa1de`; built `aa5b20e2`). `RETROGL_LIGHTSPLIT=1` is a quality switch; unset, an
+  off word or an unknown word is 0.1.99's draw (`fxdm_offon`, the opt-in reader: an opt-in switch
+  never turns on by accident, `RETROGL_COLOR16`'s rule). 5,955 of revision 4's 5,958 functions are
+  instruction-identical in the release. Its on-box round is
+  `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1219/icd0100/` (not yet run).
+- **A file a game writes AS IT EXITS is lost to a forced close, and the bench did not say so.**
+  Neither of revision 4's two DOOM 3 profiles was written: `RETROGL_PROF` is written by the ICD's
+  atexit handler, and that handler never ran. The build itself exits cleanly: its screenshot run
+  logged `PROCESS_DETACH` and `grGlideShutdown returned` like revision 3's. `graceful_kill`
+  force-kills a game 10 s after WM_CLOSE, and nothing recorded whether it did. So the cause is most
+  likely a slow DOOM 3 close, unproven. The V5 bench now waits 60 s when a cell sets `RETROGL_PROF`
+  or `FX_GLIDE_STATS`, and notes a forced close on the row.
+- **The main tree's fork clone sat two releases behind (0.1.97) while 0.1.99's pins landed**, so
+  three ICD tests failed in every checkout that reads it (the caps pin, the panel-defaults check,
+  the `fxdoom3` pin). The checkpoint suite never showed it: it runs in a worktree with its own clone.
+  `PENDING_ICD_PIN_REF` now names `retro3dfx-0100-lightsplit`, and a clone strictly behind it is
+  judged at that branch (`fork_source_support.pending_icd_ref`).
+
 ### 2026-12-19 (20:40) - V5 6000 (clean-room lane): RETROGL_LIGHTSPLIT revision 3 kept the picture AND the cost - the profile puts the loss on the edge set's cache misses, not the decision
 
 - **Revision 3 (build `4178176f`) on `.124`: DOOM 3 12.0 -> 10.6 fps at 640x480 (A-B-A-B) and 9.5 ->
