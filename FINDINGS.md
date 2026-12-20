@@ -14,6 +14,37 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-19 (19:30) - V5 6000 (clean-room lane): RETROGL_LIGHTSPLIT revision 2 fixes DOOM 3's picture and costs 11.7 %, the per-triangle DECISION, not the pieces; a provable bound lets revision 3 skip most of it
+
+- **Revision 2 (fork `b102002`, build `725ed4b5`) gives a better picture.** It cuts 4,051,156 of
+  demo1's 26,266,504 vertex-mode DOT3 triangles into 14,011,542 pieces and refuses no draw.
+  Against the llvmpipe reference it is closer on every frame that does not drift between runs:
+  the lit area goes 0.706 -> 0.798 at frame 300 and 0.738 -> 0.812 at frame 2100, with no seams
+  and no specks.
+- **It costs DOOM 3 11.7 % at 640x480** (12.0 -> 10.6 fps, A-B-A-B in one clean boot) and 5.3 % at
+  1024x768. That is about 0.9 us for each of the 12,200 DOT3 triangles in a frame. On the host,
+  revision 2's decision costs 8-37 ns a triangle against 0.2-0.5 ns for 0.1.99's pointer loop, so on
+  a Pentium III the decision is likely most of the loss and the 38 % more triangles the smaller
+  part (revision 3's gate profiles both switch positions to settle it). **Price a per-triangle CPU
+  test in nanoseconds on the host before shipping it.** 0.1.99's fast path spends under a
+  nanosecond a triangle, so any decision made per triangle is the whole cost.
+- **The bound that lets most edges skip the test.** Along an edge the light vector stays a positive
+  mix of its two ends, and the normalised term max(0, z/|L|) moves no faster than the direction
+  turns. So the midpoint's term lies within theta/2 of the ends' mean (+1/510 for the bytes), where
+  theta is the angle between the ends' light vectors. Revision 2 cuts only when the midpoint is
+  0.05 off the mean (or the ends differ by 0.25, which needs theta > 0.246). So an edge whose light
+  vectors part by less than 0.09604 rad can never be cut. Revision 3 (fork `0b1b4e1`, build
+  `4178176f`) tests that with one dot product and no square root (`fxls_edge_cand`). It reads
+  positions first and light vectors only for a long edge, and sends a triangle with no candidate
+  edge straight to the batch. On the host 48 % of triangles go that way.
+- **To prove an optimisation changes nothing, keep the old revision IN THE TEST.** The native test
+  carries revision 2's filing and decisions as a reference. Over 600 random meshes, including
+  folds, doubled faces, empty and thin triangles, and perspective, revision 3's pieces must equal
+  them byte for byte. A filter written next to the code it filters is very easy to make
+  "almost right". Mutation testing then found a check that could never change an answer: revision
+  2's spread test is implied by the bound, and a mutation of it survived. It was dropped rather
+  than kept as dead weight.
+
 ### 2026-12-19 (18:20) - V5 6000 (clean-room lane): DOOM 3's bump pass MULTIPLIES the destination alpha, so ICD candidate RETROGL_LIGHTSPLIT revision 1 cut nothing; Mesa 6.2's clipper reuses its clip slots for every primitive
 
 - **DOOM 3's ARB bump pass is `GL_DST_ALPHA, GL_ZERO`, into the alpha alone.** In
@@ -36,7 +67,7 @@ it until a Voodoo card goes back in.
   triangle's edges stay whole, and nothing is drawn under the pieces. A host model of the chip's
   rasterizer (1/16 px vertices, top-left rule; `tests/native/test_icd_lightsplit.c`) over 189 lights
   counts 0 pixels covered differently, against 219 for revision 1's rule, 7 when the facing is
-  ignored and 78 when a doubled face is not counted. The `.124` gate is running.
+  ignored and 78 when a doubled face is not counted. The `.124` gate's result is the entry above.
 - **Mesa 6.2's clipper rebuilds every clipped primitive's new vertices from `VB->Count`**
   (`t_vb_cliptmp.h`, `LastClipped = Count`). A driver that keeps a clipped polygon's vertex indices
   after the call, in a batch drawn later, draws the next clipped primitive's vertices. Revision 1
