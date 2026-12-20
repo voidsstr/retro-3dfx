@@ -14,6 +14,48 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (09:30) - Voodoo 2 lane: a profiler that counts only near a swap still counts a level load, because Quake II's load swaps
+
+- **The trap.** retro-agent's `FX_V2_PROF` (fork `voodoo2-g3`, `swlibs/fxmisc/v2prof.h`) counts a
+  sample only within 100 ms of a `grBufferSwap`, to keep menus and loads out. Quake II's
+  `CL_PrepRefresh` calls `SCR_UpdateScreen` once per model it registers, inline models too, so its
+  level load is a run of swaps with the pak reads between them, and all of it got through.
+- **How it looked.** In the Win98 SE build VM, kernel32 was 12.7 % of a 300-swap profile and 5.1 %
+  of a whole demo1 (804 swaps for 688 demo frames). 1,265 of the first profile's 1,710 kernel32
+  samples sat on ONE address, `bff712c5` in that VM's `KERNEL32.DLL`: the return of its `VxDCall`
+  for VWIN32 `0x002A0010`, the Int 21h dispatch file I/O goes through. It read as a per-frame
+  kernel cost and was the load.
+- **The fix.** `FX_V2_PROF_SKIP=<n>` (fork `99b97af`) counts a gated tick before swap n as
+  `skipped=`. At 120 that address fell from 668 samples to 40, and the costs that survived belong
+  to the frames: the `DeviceIoControl` return (`bff80df0`, 1.7 %, most likely DirectSound) and our
+  16-bit texture download (2.5 %).
+- **The rule.** Before reading a profile, compare its swap count with the frames the benchmark
+  reports. Any swaps beyond them came from somewhere else.
+- Tests: retro-agent `tests/python/test_voodoo2_glide_fixes.py`. Write-up:
+  `voodoo-cleanroom/voodoo2/README.md`, "Where the frame goes".
+
+### 2026-12-20 (09:30) - V5 6000 (clean-room lane): our ICD's byte-colour path is +2.8-4.7 % in the id Tech 3 games with the same pixels; strips of 2 add more and move seven pixels by one step
+
+- **What it is.** ICD candidate 0.1.103-ubcolor1 (fork `retro3dfx-0103-ubcolor` `dfcd559`,
+  `RETROGL_UBCOLOR`): a `GL_UNSIGNED_BYTE` colour array goes into the Glide vertex as its own
+  bytes instead of i/255 to float and `f*255+0.5` back. That round trip returns the byte it started
+  from for all 256 values, so the copy is exact by construction. A draw takes the byte path only
+  when the emit is the colour's only reader.
+- **Measured on .124** (cfg 5, retro-agent `vcr-kmd/evidence/perf_1220/ubcolor/README.md`):
+  - Quake III 1024x768x16: +2.8 %.
+  - RtCW 1024x768x16: +2.9 % (medians; every arm's spread 0.1-0.3 fps once one low reading in
+    each of three other arms is set aside).
+  - RtCW 640x480: +4.7 %.
+  - Quake III 32 bpp: +0.3 %, because it is fill-bound.
+  - Pictures (`fbshot --clut`): 0 pixels differ at 16 or 32 bpp.
+- **Strips of 2** (`RETROGL_STRIPS=2`, the same DLL): +1.2 % and +2.3 % alone, and +4.0 % and
+  +6.9 % with UBCOLOR. They move 7 pixels of a 1024x768x32 frame by 2 LSB in one or two channels.
+  A strip hands the triangle setup a rotation of each triangle, which rounds a gradient
+  differently; `perf_1220/strips` saw 3 such pixels.
+- **Not a default yet.** Quake II, DOOM 3, CS 1.6 and Serious Sam TSE reach this ICD too. A gate
+  (`ubcolor/gate/run_ubgate.sh`) runs each of them off against on, reads each title's ICD log (did
+  the bytes reach the emit at all) and compares pictures where a fixed-frame tool exists.
+
 ### 2026-12-20 (08:45) - V5 6000 (clean-room lane): h5 Glide TRILIST passes the first half of its gate; a DOOM 3 frame "beyond the spread" was a reference run that caught another moment
 
 - **The gate** (retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1220/trilist/README.md`, part 1):
