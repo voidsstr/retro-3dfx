@@ -14,6 +14,49 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-19 (20:40) - V5 6000 (clean-room lane): RETROGL_LIGHTSPLIT revision 3 kept the picture AND the cost - the profile puts the loss on the edge set's cache misses, not the decision
+
+- **Revision 3 (build `4178176f`) on `.124`: DOOM 3 12.0 -> 10.6 fps at 640x480 (A-B-A-B) and 9.5 ->
+  9.0 at 1024x768, both the same as revision 2.** The pictures match revision 2's within the
+  capture drift. Quake III and Quake II, which the switch cannot reach, are unchanged.
+- **The ICD's sampling profiler, off arm against on:** +9,070 recorded samples. Of these, +6,227
+  are in the ICD, +3,033 in ntdll and -29 in Glide. The 38 % more triangles cost Glide's CPU side
+  nothing. The light split's own functions take 7,014 samples (gather 2,665, split 2,144, decide
+  1,750), and **1,235 of those sit on four instructions, all the same edge-set probe load.** The
+  set was 4,096 slots of 16 bytes (64 KB), and a DOOM 3 draw gathers ~22 triangles. So each draw
+  scattered ~45 probes over a table the rest of the frame had already evicted, and each probe
+  went to memory (~70 ns at the busiest site). **A hash table sized for the worst case is cold on
+  every small draw.** Revision 4 (fork `f2d7ec2`, build `1cb0d68b`) sizes each set to the draw and
+  grows it with every edge kept, so it cuts exactly what revision 3 cuts. The native test runs it
+  from the smallest range against revision 3: 0 triangles differ.
+- **An ntdll profile spike at `KiFastSystemCallRet` (XP SP3 `0x7C90E4F4`) means "inside a system
+  call"**, not ntdll code. Here it is not attributable to the change: the light split makes no
+  system call, and an earlier DOOM 3 profile without it recorded 8,523 ntdll samples against this
+  off arm's 5,611. Check the count's run-to-run spread before blaming the switch.
+- **fxprof's `samples` are already the busy samples.** A sample skipped because no swap ran for
+  100 ms counts only in `idle`. The first compare script subtracted idle again and reported +3.7 %
+  where the truth was +9.7 %. At DOOM 3's ~10 fps a long frame sheds its tail into `idle`, so the
+  recorded difference is only a lower bound.
+- **A bench round leaves its candidate ICD beside the last Quake game it ran.** `restore_icd.py`
+  now puts the release back game-locally too (`--local`, read back). Without it, `.124`'s Quake II
+  kept the revision-3 test build after the gate.
+
+### 2026-12-19 (20:20) - V5 6000 (clean-room lane): 16-bit textures are worth +7 % (1024x768x32) and +12 % (1280x1024x32) in Quake III - texel reads are half the 32-bit cost
+
+- Quake III with ICD 0.1.99 over Glide 094 C, cfg 5 (4 chips, no AA), uncompressed textures, one
+  clean boot. At 1024x768x32, `r_texturebits 32` gave 121.4 and 121.0 fps, and `16` gave 129.5 and
+  130.4. At 1280x1024x32 the figures were 79.8 against 89.7. Every row's own log names the depth
+  it ran with: the bench reads `texture bits:` since retro-agent 593be5df and refuses a row whose
+  log disagrees.
+- 1280x1024 with 16-bit textures reaches 117.6 M frame pixels/s, against the ~104 M our 32-bit
+  texture runs flatten at and the 120-136 M of the published 32-bit rows. So the 32-bit gap is
+  largely **texture memory bandwidth** (SDRAM timing, the TMUs' texel cache). The next experiments
+  belong there, not in the ICD.
+- **The published rows' `r_texturebits` is not recorded, and Quake III's default (0) lets the driver
+  choose.** Do not compare a pinned-32 row against one whose texture depth is unknown and call the
+  difference a driver gap. The bench keeps pinning the depth to the colour depth, the
+  like-for-like setting.
+
 ### 2026-12-19 (19:30) - V5 6000 (clean-room lane): RETROGL_LIGHTSPLIT revision 2 fixes DOOM 3's picture and costs 11.7 %, the per-triangle DECISION, not the pieces; a provable bound lets revision 3 skip most of it
 
 - **Revision 2 (fork `b102002`, build `725ed4b5`) gives a better picture.** It cuts 4,051,156 of
@@ -23,11 +66,12 @@ it until a Voodoo card goes back in.
   and no specks.
 - **It costs DOOM 3 11.7 % at 640x480** (12.0 -> 10.6 fps, A-B-A-B in one clean boot) and 5.3 % at
   1024x768. That is about 0.9 us for each of the 12,200 DOT3 triangles in a frame. On the host,
-  revision 2's decision costs 8-37 ns a triangle against 0.2-0.5 ns for 0.1.99's pointer loop, so on
-  a Pentium III the decision is likely most of the loss and the 38 % more triangles the smaller
-  part (revision 3's gate profiles both switch positions to settle it). **Price a per-triangle CPU
-  test in nanoseconds on the host before shipping it.** 0.1.99's fast path spends under a
-  nanosecond a triangle, so any decision made per triangle is the whole cost.
+  revision 2's decision costs 8-37 ns a triangle against 0.2-0.5 ns for 0.1.99's pointer loop.
+  **Corrected 20:40:** this entry said the decision was "likely most of the loss" on "a Pentium
+  III". `.124` is an Athlon XP 2400+, and revision 3 cut the decision's host cost 2-5x without
+  moving the box. The profile puts the cost in memory, not arithmetic (entry above). A host
+  micro-benchmark on a modern CPU with large caches cannot price the cache misses an Athlon XP
+  takes; profile on the box before you believe it.
 - **The bound that lets most edges skip the test.** Along an edge the light vector stays a positive
   mix of its two ends, and the normalised term max(0, z/|L|) moves no faster than the direction
   turns. So the midpoint's term lies within theta/2 of the ends' mean (+1/510 for the bytes), where
