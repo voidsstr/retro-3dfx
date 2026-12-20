@@ -189,11 +189,13 @@ The Voodoo 5 6000 work continues in the clean-room lane. Its kernel driver has
 driven the card in `.124` since 2026-09-26, with 4-chip SLI working the same day
 and in-game anti-aliasing since 2026-09-30. Since 2026-12-15 its OpenGL ICD
 (0.1.93) has run the stock DOOM 3 on that card, computing the bump-map dot
-product in the VSA-100's palette lookup. Its current build, 0.1.99
-(2026-12-18), draws DOOM 3's cube-mapped skies and glass reflections on the
-card by default, one cube face at a time, at no cost in frame rate; the
-reflections match a full-OpenGL render of the same frames, and a new FXT1
-texture encoder (0.1.98) removed the last offset. Since 2026-12-18 no
+product in the VSA-100's palette lookup. Since 0.1.99 (2026-12-18) it draws
+DOOM 3's cube-mapped skies and glass reflections on the card by default, one
+cube face at a time, at no cost in frame rate; the reflections match a
+full-OpenGL render of the same frames, and a new FXT1 texture encoder (0.1.98)
+removed the last offset. Its current build, 0.1.100 (`.124`'s system ICD
+since 2026-12-20), adds an opt-in light split for DOOM 3 (`RETROGL_LIGHTSPLIT`)
+and is otherwise 0.1.99, at 12.1 fps in DOOM 3 and 133.9 in Quake III. Since 2026-12-18 no
 AmigaMerlin binary is in any game's path on `.124`: Glide 2 games load the
 clean-room lane's own Glide 2 layer (`g2on3`, 2.5-3.1 % faster than
 AmigaMerlin's translator in Unreal Tournament) and its Glide plays its own
