@@ -14,6 +14,33 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (08:00) - V5 6000 (clean-room lane): fewer bytes, fewer triangles - neither moves RtCW; strips can change pixels by rounding
+
+- **What a triangle costs to send** (glidelab tris, `.124`, our h5 Glide 094 C). With RtCW's vertex
+  (9 words), one `grDrawTriangle` a call and a 256-triangle `GR_TRIANGLES` list both write about
+  230 MB/s into the FIFO, 0.486 us a triangle: the per-call work hides under the bus. Strips of 2
+  send 74 bytes a triangle at the same 230 MB/s. From strips of 4 up the rate stops at the chip's
+  setup, 3.78 M triangles/s, on one chip and on four (in SLI every chip sets up every triangle).
+- **But in the game neither lever pays.** ICD 0.1.102-strips1 (`RETROGL_STRIPS`) sent 30 % of
+  RtCW's listed triangles as strips, about 17 % fewer bytes, and RtCW stayed at 100.1 against 100.2
+  fps (Quake III -0.7 %). The earlier ICD cull dropped 29.6 % of the triangles and changed nothing
+  either. RtCW at 1024x768x16 is limited by neither the bytes nor the triangle count; look at the
+  work per draw before sending fewer of anything. The strips also split the lists into many short
+  calls (378,095 Glide calls for those triangles).
+- **A strip changes the setup's rounding.** Every triangle in a strip is a rotation of the one
+  the list sent (same vertices, same winding), and 3 pixels of a 1024x768x32 frame came out 2 LSB
+  apart in one channel. "The table is installed only at smooth shading, so a rotation cannot show"
+  was wrong. It is true for which vertex colours a flat-shaded triangle, and false for rounding.
+  Judge a strips change with a rounding tolerance, not pixel identity.
+- **A frozen demo still flips.** Two `fbshot --clut` captures of one frozen Quake III frame differ
+  in 13-18 rows, so a whole-frame md5 can never match between two runs. Compare only the rows each
+  label's own two captures agree on (`perf_1220/trilist/framecmp.py`).
+- **No AGP command FIFO on the 6000.** The h5 Glide can put its command FIFO in host memory (`FX_GLIDE_BUMP`
+  -> `hwcInitAGPFifo` -> `HWCEXT_GETAGPINFO`), which would stop the CPU stalling on bus writes. 3dfx
+  never shipped it on Windows 2000/XP (`AFIFO=0` in the H5 sources), and the 6000's chips sit
+  behind a PCI-PCI bridge. Not worth a box hang to try.
+- Tables: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1220/{tris,strips}/README.md`.
+
 ### 2026-12-20 (07:30) - V5 6000 (clean-room lane): our Glide 2 translator beats AmigaMerlin's in Unreal Gold and ties it in Deus Ex; Deus Ex's intro timedemo varies by +-4 % on one boot
 
 - **Result (queue H8).** One clean cfg 5 boot on `.124` (4 chips, 16 bpp, no AA), timed by each
