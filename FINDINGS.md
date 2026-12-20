@@ -14,6 +14,32 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-19 (23:30) - V5 6000 (clean-room lane): Wicked3D's RtCW lead is our ICD's CPU work, and its corner picture is its own request
+
+**Measured on `.124`, one clean cfg 5 boot, five rounds** (`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1219/rtcw/README.md`).
+- **Like-for-like (bilinear + compressed), 1024x768x16: ours 101.4, Wicked3D 118.0.**
+  - Wicked3D over OUR h5 Glide reads 117.6-118.2, so neither Glide nor vcr-kmd is the gap.
+  - Counted by one Glide build, the FIFO traffic is the same (700 vs 708 KB of vertices) and ours waits
+    0.1 ms a frame on it. The ~1.4 ms a frame is our ICD's CPU path.
+  - Wicked3D culls backfaces on the CPU and sends 7356 front faces through `grDrawTriangle`. We send
+    9693 through vertex arrays and Glide discards 2302. That is the next optimisation to try.
+- **32 bpp is a tie (65-69), card-bound.** `r_texturebits 16` at 32-bit colour gives 81.4, so the cost is
+  texel reads. The 32-bit textures load once (118 MB, last download on frame 91); "they thrash in the demo"
+  was menu frames counted after the demo ended.
+- **Trilinear: our ICD gives bilinear on the V5.** `fxddtex.c` drops `GL_LINEAR_MIPMAP_LINEAR` to
+  `GL_LINEAR_MIPMAP_NEAREST` whenever the combine extension is present. That is why it is free for us and
+  costs Wicked3D 10 %. `.124`'s own RtCW config asks for trilinear.
+- **The old "Wicked3D renders 16-bit at every depth" holds only over AmigaMerlin's Glide.** On ours it
+  opens a real 32-bit buffer: the counters read `bpp 32`, the game log `color(32-bits) Z(24-bit)`.
+- **Wicked3D's picture on vcr-kmd is the game in the lower-left of a 1152x864 @ 60 Hz screen**
+  (`vcrctl fbshot --clut`), and that is what it asks for:
+  - Its size-to-resolution table has no 1024x768, 1280x1024, 1600x1200 or 400x300.
+  - A miss searches upward for the first size it does have.
+  - It passes `GR_REFRESH_60Hz` in its own call.
+  The ring shows RtCW's `1024x768x16@100`, then Wicked3D's `1152x864x16@60`.
+- **Provenance:** a driver a game loads BY NAME is now recorded as the file `LoadLibrary` finds. Seven
+  Wicked3D rows had carried our ICD's md5 (`round_rtcw_w3d`; their logs are the evidence).
+
 ### 2026-12-19 (22:20) - V5 6000 bench (fleet tooling): retro-autodeploy synced `.124` in the middle of a benchmark round, and nothing on the rows said so
 
 - **At 20:45:19 `retro-autodeploy` answered three new library titles (Crysis, HalfLife2,
