@@ -14,6 +14,30 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (06:00) - Unreal engine 1 saves its ini as UTF-16 once one character is non-ASCII; tools that edit it as latin-1 bytes break the game (fleet favourites agent + V5 bench)
+
+- **What happened.** H8's first Unreal Gold cell on `.124` sat at the game's first-run "Video
+  Configuration" wizard. The game had saved `Unreal.ini` as UTF-16LE with a BOM. The favourites
+  agent had put latin-1 internet server names in it (`\xff Tom's \xff Sniper Deathmatch`), and
+  the UTF-16 save held no other non-ASCII character, so one latin-1 character is enough. The
+  engine behaviour is MEASURED. The cause is INFERRED: its round-trip test casts each character
+  through a signed `char`.
+- **The damage.** The agent then read the file as latin-1 and split it with `str.splitlines()`,
+  which breaks `0D 00 0A 00` twice. It re-joined the pieces with CR LF (`0D 0A 00 0D 0A 00`) and
+  appended its own section in ASCII. Windows' profile API (GAMERES, `FLEETRES.EXE -ini`) then read
+  the damaged file as ANSI and appended another ASCII section. On a CLEAN UTF-16 file the same API
+  edits it as UTF-16; that was measured on `.124`/XP with a scratch ini.
+- **Proof.** The fingerprint the agent staged for FAVAPPLY, `21458:57fa17a2`, is exactly the clean
+  UTF-16 save reconstructed from the damaged file.
+- **Fixed** in retro-agent `scripts/gameindex/cfgtext.py`:
+  - the BOM picks the codec, and the file is written back in that codec;
+  - a damaged ("mixed") file is refused loudly;
+  - UE1 favourites labels are ASCII-only.
+  The V5 bench uses the same codec for its UE1 ini and `User.ini` edits. Tests:
+  `tests/python/test_ue1_utf16_ini.py`.
+- **Rule.** Treat any Unreal-engine ini as possibly UTF-16. Look at the first two bytes before
+  editing it as text, and never write one back through `splitlines()` on latin-1.
+
 ### 2026-12-20 (05:00) - V5 6000 (clean-room lane): our Glide 2 translator holds under 2x/4x/8x AA; UE1's own timedemos give Unreal Gold and Deus Ex a benchmark
 
 **g2on3 under plain multi-chip AA (queue H7, `.124`, one AA setting per clean boot)**
