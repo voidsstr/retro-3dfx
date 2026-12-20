@@ -39,6 +39,14 @@ it until a Voodoo card goes back in.
   the `fxdoom3` pin). The checkpoint suite never showed it: it runs in a worktree with its own clone.
   `PENDING_ICD_PIN_REF` now names `retro3dfx-0100-lightsplit`, and a clone strictly behind it is
   judged at that branch (`fork_source_support.pending_icd_ref`).
+- **Every row a CANDIDATE ICD build drew was filed `driver-mismatch`**, and the same reader could
+  have filed one as AmigaMerlin. The bench's tag readers took only `[voodoo-cleanroom 0.1.N]`, so a
+  suffixed candidate (`0.1.100-lsplit4`, the TEXREVAL builds) read as "not our ICD". RtCW's
+  AmigaMerlin check accepts a Mesa log that names no build of ours, so an RtCW row drawn by a
+  candidate would have passed as AmigaMerlin's. Tonight's numbers stand: every row kept its fps, and
+  every revision 3 and 4 log names the candidate that was staged (`-lsplit3`, `-lsplit4`). The bench
+  now reads the suffix, and the V5 dataset refuses a candidate's rows by name instead of filing
+  them under the release.
 
 ### 2026-12-19 (20:40) - V5 6000 (clean-room lane): RETROGL_LIGHTSPLIT revision 3 kept the picture AND the cost - the profile puts the loss on the edge set's cache misses, not the decision
 
