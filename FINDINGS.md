@@ -14,6 +14,35 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (13:40) - staged library + favourites agent: Quake II on XP loaded its renderer twice, and a fix the library and GAMESYNC both reported in place was put back at every launch by FAVAPPLY
+
+- **The XP half of the 12:00 finding, measured on `.240`** (Radeon X1950 Pro, 1080p) through the
+  staged `Quake II.bat`. The staged `autoexec.cfg` set `gl_mode "6"` after the renderer had loaded,
+  and `fleetres.cfg` then set the box's mode back; a cvar whose STRING changed stays "modified", so
+  the first frame loaded the whole renderer again. Two loads at every mode but 6 - on `.124` that is
+  every committed bench log off 1024x768 (121 logs with one load at mode 6, 43 with two). After a run
+  that saved `gl_driver 3dfxgl` it was three: `3dfxgl` failed, `ref_soft` at 320x240 windowed, then
+  OpenGL through the reload. Fixed in the library: the four XP launchers (and the LAN-party ones)
+  carry `+set vid_ref gl +set gl_driver opengl32 +set gl_mode %FR_Q2WIDE% +set vid_fullscreen 1`,
+  and no autoexec sets any of them. One load in all three saved states afterwards, at 1920x1080
+  fullscreen (`retro-agent docs/evidence/2026-12-20-q2-renderer-once/`).
+- **The bench rows stand.** The second load ran at the row's own mode and driver, so every timedemo
+  measured what its row says; only the extra init (outside the timed demo) was wasted.
+- **The fix looked deployed and was not.** GAMESYNC delivered the new autoexec (md5 = library), and
+  the first launch still loaded twice: the favourites agent's FAVAPPLY, run by FLEETRES.BAT, had put
+  the OLD autoexec back. The host listed the library's CURRENT copy among the states it may replace,
+  every pass, while its staged payload had been rendered from the OLD copy. So any library fix to a
+  file it manages (Quake II/III autoexecs, GoldSrc `serverbrowser.vdf`, the Unreal inis) was undone at
+  the first launch after the sync - permanently, since the host renders from what the box holds. A
+  bisect by mode found it in minutes: one load at mode 6, two at every other, with a direct start
+  that bypasses FAVAPPLY. Fixed in `retro-agent` `45be1a16`: the library's copy is accepted only while
+  the payload is that copy plus our favourites, and is struck from a list an earlier pass wrote.
+- **Lessons.** (1) After a library fix to a config, check the file on the box AFTER A LAUNCH, not just
+  after the sync - a launcher can rewrite it. (2) When a reload depends on the mode, bisect by mode
+  with a direct start: it separates the engine from everything a launcher runs first. (3) Quake II's
+  `qconsole.log` can glue the load banner to the end of the loading plaque's line; count
+  `------- Loading ref_` anywhere on a line, never at its start.
+
 ### 2026-12-20 (12:00) - Voodoo 2 lane / staged library: a Quake II renderer set in `fleetres.cfg` is too late, so the Win9x shortcuts drew with whatever the last run saved
 
 - **Quake II 3.20 loads its renderer in `VID_Init`, BEFORE `autoexec.cfg` runs.** The order is
