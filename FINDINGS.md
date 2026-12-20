@@ -14,6 +14,32 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (14:30) - fleet: no box is ever "settled" - every GAMESYNC rewrites the favourites files and the favourites agent writes them back (OPEN)
+
+- **Two GAMESYNCs back to back on `.124`, `.145`, `.186` and `.240`: the second wrote 7-8 files and
+  changed 10 GAMERES values on every box**, and rebuilt the icon layout each time. The files are
+  exactly the favourites agent's: GoldSrc `serverbrowser.vdf`, the Quake II and III autoexecs, and
+  every Unreal ini (`UnrealGold`, UT 436, UT 469e, UT2003, UT2004 - "changed on this box since
+  GAMERES adjusted it - taking the library's copy again", then GAMERES sets its 2-3 values again).
+  The host's next pass wrote every one of them back (13:43 and 13:53 on `.124`, 13:58 on the rest).
+- **Cause: the design.** Our favourites live inside files the library ships, so GAMESYNC's resume
+  test sees a non-library file and recopies it; GAMERES's ledger keeps only GAMERES's own edits, and
+  the host writes with `UPLOAD`, outside the agent. Not caused by the day's Quake II work: `.240`
+  read 8 written / 10 changed per sync before it.
+- **Cost:** the "a settled box writes 0 files / changes 0 values" signals are dead fleet-wide, so a
+  real two-writer fight elsewhere is invisible; favourites revert to the library's for up to five
+  minutes after each sync; icons are re-arranged at every sync.
+- **Two routes, neither built** (both change how a component works - a decision, written up in
+  `retro-agent scripts/gameindex/README.md`, "OPEN"): keep our entries out of library files where the
+  engine allows (`exec fleetfav.cfg` from the Quake autoexecs; stop shipping GoldSrc's 52-byte stub
+  vdf), or route the host's write through the agent's FAVAPPLY and let it extend GAMERES's ledger -
+  only from the state the host rendered from, never from an older accepted state, or a library
+  revert keeps stale content past every later sync.
+- **Two smaller faults found on the way, fixed** (`scripts/gameindex/sync.py`): the library's
+  fingerprint went LAST into the 8-entry accepted list and fell off for targets re-rendered every
+  pass; and for every Unreal ini it was never looked up (the gamedir is `<title>\System`, and the
+  title was taken as the gamedir's last folder).
+
 ### 2026-12-20 (13:40) - staged library + favourites agent: Quake II on XP loaded its renderer twice, and a fix the library and GAMESYNC both reported in place was put back at every launch by FAVAPPLY
 
 - **The XP half of the 12:00 finding, measured on `.240`** (Radeon X1950 Pro, 1080p) through the
