@@ -14,7 +14,7 @@ it until a Voodoo card goes back in.
 
 ---
 
-### 2026-12-20 (08:00) - V5 6000 (clean-room lane): fewer bytes, fewer triangles - neither moves RtCW; strips can change pixels by rounding
+### 2026-12-20 (08:00) - V5 6000 (clean-room lane): ICD strips and the ICD cull leave RtCW where it was; strips can change pixels by rounding
 
 - **What a triangle costs to send** (glidelab tris, `.124`, our h5 Glide 094 C). With RtCW's vertex
   (9 words), one `grDrawTriangle` a call and a 256-triangle `GR_TRIANGLES` list both write about
@@ -24,9 +24,11 @@ it until a Voodoo card goes back in.
 - **But in the game neither lever pays.** ICD 0.1.102-strips1 (`RETROGL_STRIPS`) sent 30 % of
   RtCW's listed triangles as strips, about 17 % fewer bytes, and RtCW stayed at 100.1 against 100.2
   fps (Quake III -0.7 %). The earlier ICD cull dropped 29.6 % of the triangles and changed nothing
-  either. RtCW at 1024x768x16 is limited by neither the bytes nor the triangle count; look at the
-  work per draw before sending fewer of anything. The strips also split the lists into many short
-  calls (378,095 Glide calls for those triangles).
+  either, because Glide's own cull test was already cheap. So in RtCW the bytes are not the whole
+  cost. The strips split the lists into many short calls (378,095 Glide calls for those
+  triangles), and that is the likeliest place their saving went. The h5 Glide TRILIST candidate,
+  which packs five list triangles to a packet with the same calls, did gain +2.3 %. Price the
+  work per call before sending fewer of anything.
 - **A strip changes the setup's rounding.** Every triangle in a strip is a rotation of the one
   the list sent (same vertices, same winding), and 3 pixels of a 1024x768x32 frame came out 2 LSB
   apart in one channel. "The table is installed only at smooth shading, so a rotation cannot show"
