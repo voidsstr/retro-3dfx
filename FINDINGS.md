@@ -14,6 +14,34 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-19 (22:20) - V5 6000 bench (fleet tooling): retro-autodeploy synced `.124` in the middle of a benchmark round, and nothing on the rows said so
+
+- **At 20:45:19 `retro-autodeploy` answered three new library titles (Crysis, HalfLife2,
+  UnrealTournament3) with a GAMESYNC on `.124` - right after the DOOM 3 light-split round's own
+  `safe-reboot.py` had brought the box back - and the sync ran until 20:56:41 (48 titles done,
+  177 gated, 8 files written).** Two cells (`d3_on_b`, `d3_off_1024`) ran entirely inside it. Their
+  numbers equal the same arms outside it (10.6 and 9.5), so revision 4's table stands, but the rows
+  could not have shown that: a GAMESYNC is CPU, disk and SMB traffic on a single-core box, the
+  bench never looked, and autodeploy had no way to be told to stay away. A library write by another
+  session (here, new titles staged for other boxes) reaches a benchmark box within one 90 s pass.
+- **Fix, both sides.** `scripts/fleet/deployhold.py` holds a box off autodeploy (a file per box in
+  `~/.retro-fleet/autodeploy-holds/`, written atomically; a hold always expires - 12 h at most - so
+  a killed job cannot strand a box; an expired, unreadable or malformed one holds nothing and is
+  SAID; one holder never overwrites or releases another's). `autodeploy.handle_box` asks first and
+  leaves a held box alone entirely. `v56k_aa_round.py` holds its box BEFORE the reboot, refreshes the
+  hold before every cell and shots launch, releases it on every exit, records it in round.json, and
+  waits for a GAMESYNC already sizing/copying before its first cell (exit 11 if it never ends).
+  `v56k_bench.py` reads GAMESYNC STATUS around every cell and notes an overlap on the row.
+- **Reading GAMESYNC STATUS for an overlap: `elapsed_s` counts from the START of the last run and
+  keeps counting after it ends.** So a run that began during a cell is one whose `elapsed_s` after the
+  cell is shorter than the cell - even when it also finished inside it, where `state` reads `done` at
+  both ends. An agent restarted mid-cell resets it to 0, which is not a sync.
+- Tests: `tests/python/test_deployhold.py` (autodeploy end to end), four `test_v56k_aa_round.py`
+  cases, `test_v56k_bench.py::test_a_gamesync_during_a_cell_is_said_on_the_row`; mutation-checked.
+  Ground rule 12 in `retro-agent/docs/v56k-benchmark-plan.md`.
+
+---
+
 ### 2026-12-19 (21:45) - V5 6000 (clean-room lane): revision 4 measured no gain, so ICD 0.1.100 releases the light split OPT-IN; a profile written at exit was lost to the bench's 10 s close, unseen
 
 - **Revision 4 (build `1cb0d68b`) on `.124`: DOOM 3 12.0 -> 10.6 fps at 640x480 (A-B-A-B) and 9.5 ->
