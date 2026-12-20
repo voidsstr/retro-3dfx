@@ -200,7 +200,10 @@ AmigaMerlin binary is in any game's path on `.124`: Glide 2 games load the
 clean-room lane's own Glide 2 layer (`g2on3`, 2.5-3.1 % faster than
 AmigaMerlin's translator in Unreal Tournament) and its Glide plays its own
 splash. That layer holds under 2x, 4x and 8x AA: Unreal Tournament at
-1024x768x16 on four chips runs 59.2, 43.0 and 24.4 fps (2026-12-20). DOOM 3's
+1024x768x16 on four chips runs 59.2, 43.0 and 24.4 fps (2026-12-20). Timed by
+the engines' own timedemos on one boot, it is 2.6 % faster than AmigaMerlin's
+translator in Unreal Gold at 1024x768 and 3.5 % at 640x480, and ties it in
+Deus Ex (2026-12-20). DOOM 3's
 own gamma reaches the monitor exactly, read from the DAC's colour table while
 the game ran. The full record is retro-agent's
 [`voodoo-cleanroom/README.md`](https://github.com/voidsstr/retro-agent/blob/master/voodoo-cleanroom/README.md).
