@@ -14,6 +14,33 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (11:10) - Voodoo 2 lane: a third of the triangle FIFO words are a vertex the setup unit already holds; 86Box's setup unit is not the chip's, and xos.inc's `ret` is RET 12
+
+- **The saving.** Glide 2 sends every `grDrawTriangle` as a three-vertex packet 3. A one-vertex
+  `DDDDDD` packet makes (s0 s2 c) in fan mode and (s1 s2 c) in strip mode. In Quake II demo1 under
+  3dfx's MiniGL, 864,174 of 1,659,480 triangles share two vertices with the one before: -33.6 % of the
+  triangle words. Compare by VALUE: MiniGL rewrites one small vertex array in place, so in 724,133
+  calls a vertex pointer matched a slot's while its values did not.
+- **86Box does not shift its slots.** `vid_voodoo_reg.c` sDrawTriCMD replaces the oldest slot
+  (strip) or the second oldest (fan), and says it is "not sure this is the vertex selection algorithm
+  actually used in the 3dfx chips". MAME shifts (s0 s1 s2 <- s1 s2 n, or s0 s2 n). Same triangle,
+  other slot order, and its y sort is strict, so on a y tie it rounds from another reference vertex.
+  Continued frames were 123 pixels off at 1 LSB. The build that refuses a y tie matched plain asm in
+  every pixel of 8 frames. So **a 1-LSB difference in 86Box at a tie is the emulator's slot order**,
+  not wrong geometry. How the real chip orders its slots is still unmeasured.
+- **Culling.** With culling on, Glide's header asks the chip to cull with strip ping-pong on.
+  86Box toggles `cull_pingpong` after every triangle, in fan mode too, and MAME flips the sign on
+  strip parity. Either would cull a continued front-facing triangle. Safe here only because
+  `GLIDE_TRI_CULLING=1` keeps the cull bit out of `triPacketHdr`: independent triangles are culled in
+  software, and the continuation header is made from that header.
+- **xos.inc's `ret` is a macro.** Inside a NASM proc it expands to the proc's `RET %2`, i.e.
+  `RET 12` for the triangle procs. A local subroutine must end with a literal upper-case `RET`, or
+  every call pops its caller's arguments. The disassembly showed `ret $0xc` before anything ran.
+- **No gain in the VM** (33.6 plain asm, 32.9 / 33.3 continued, inside the noise; 86Box charges a
+  sequential PCI write little). Opt-in: `make V2_TRICONT=1|2|3` (voodoo2-g3 `7ab0eb3`). `.243` plan
+  `tc1220` decides. Test: retro-agent `tests/python/test_voodoo2_tricont.py` (eleven deliberate breaks
+  each fail it).
+
 ### 2026-12-20 (09:50) - Voodoo 2 lane: a Quake II bench run that changed only the GL driver drew with the previous run's, and said nothing
 
 - **The trap.** Quake II 3.20 saves `config.cfg` at every clean quit, and the Win9x benches quit
