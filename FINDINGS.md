@@ -14,6 +14,47 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (15:45) - V5 6000 (clean-room lane): our h5 Glide read the registry on every SLI LFB read lock - 4.9 % of Serious Sam TSE's frame; read once, TSE is +4.9 %
+
+- **3dfx's `hwcSLIReadEnable`/`hwcSLIReadDisable` (h5 `minihwc.c`) look up
+  `FX_GLIDE_A0_READ_ABORT` on every call.** In the h5 minihwc, `GETENV` is `hwcGetenv`: `getenv`,
+  then a registry open, query and close under HKCU and again under HKLM. `grLfbLock`/`grLfbUnlock`
+  call both toggles around every READ lock on a board in SLI, four calls per lock and unlock. Serious
+  Engine reads depth back for its lens flares, so on the V5 6000 at 4 chips, **4.9 % of TSE's demo
+  frame was the registry**. That was ZwOpenKey 2.8 %, ZwClose 0.7 % and ZwQueryValueKey 0.6 %,
+  plus advapi32's user-mode side.
+  - Fix, ENV-ONCE (fork retro3dfx-glide `7283c45`): read it once per process, as the trace switches
+    beside it already do (`hwcTraceCfgState`).
+  - Result: TSE 1024x768x32, cfg 5, one boot, alternating: **49.4/49.6/49.5 -> 52.0/51.9/51.9 fps**.
+  - Not deployed. It ships in 094h (+ TLSFAST, fork `e184014`) if the user adopts that.
+  - Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1220/envonce/`.
+- **Named by the ICD's new stack profiler** (candidate 0.1.100-stkprof1, `RETROGL_PROF_STACK=1`):
+  per sample the EIP, the EBP chain and the words at ESP; return addresses accepted only after a CALL
+  in the module's own bytes. A sample in `KiFastSystemCallRet` is named by the stub its ESP word
+  returns into. Two traps:
+  - **Our Glide is built `-O2`, which omits frame pointers on i686**, so the EBP chain stops at the
+    first Glide frame (`hwcGetenv` here). Its callers had to be found in the source.
+  - **A stale word at ESP can name the wrong owner**: the first report billed the registry to
+    `engine.dll`. OS time is now charged through the EBP chain first, because the OS keeps frame
+    pointers.
+- **ICD 0.1.100 ignores `RETROGL_PROF_FRAME`** (the frame gate came in 0.1.101). A "frame profile"
+  taken on 0.1.100 counts the level load too. `perf_1220/tse_prof`'s "ntdll 9.1 %" was the load's
+  heap walk plus the registry; over the demo alone ntdll is 6.1 %.
+- **The `grFinish` time in TSE is the LFB read locks' pipeline drain, not `glFinish`.** Serious
+  Engine calls `glFinish` every frame (`ogl_iFinish=1` is the engine default in
+  `Scripts\GLSettings\Initial.ini`, for every card). Our MesaFX ICD answers it with `grFlush`
+  (`fxDDFinish`), whereas 3dfx's SGL ICD answered it with `grFinish` (`SWLIBS/OPENGL/GLIDE3X/SST/
+  sst_export.c` `Finish`). With the registry time gone, the drain's share grew about a point: the CPU
+  reaches it sooner and waits there.
+- **`test_h5_glide_fixes.py`'s H1 guard rejects every TLSFAST build.** It allows at most two
+  `mov %fs:(%eax),%eax` in `out/glide3x_h5.dll`, which catches H1's 365 raw TEB reads. TLSFAST has
+  282, all gated by `h5tls_fast_ok`. The guard must learn the difference before a TLSFAST Glide
+  becomes the built artifact.
+- **Harness: a game whose exe sits below its folder had its staged Glide named wrongly.**
+  `v56k_bench.py` staged TSE's copy in `Bin\` and reported `<root>\glide3x.dll` with md5 `-`. Fixed
+  with `title_driver_paths` + `local_glide_dir`. The fps rows stand: their engine column carried the
+  staged md5, and the profile's module list shows `Bin\glide3x.dll` at the candidate's image base.
+
 ### 2026-12-20 (14:30) - fleet: no box is ever "settled" - every GAMESYNC rewrites the favourites files and the favourites agent writes them back (OPEN)
 
 - **Two GAMESYNCs back to back on `.124`, `.145`, `.186` and `.240`: the second wrote 7-8 files and
