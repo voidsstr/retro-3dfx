@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (08:45) - V5 6000 (clean-room lane): h5 Glide TRILIST passes the first half of its gate; a DOOM 3 frame "beyond the spread" was a reference run that caught another moment
+
+- **The gate** (retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1220/trilist/README.md`, part 1):
+  candidate `63ef9874` (fork `retro3dfx-094g-trilist` `4fcb241`) staged beside each game, one clean
+  cfg 5 boot, ICD 0.1.100. DOOM 3 640x480x32 12.1 / 12.1 off against 12.3 / 12.2 on; Quake II
+  1024x768x32 173.5 / 173.3 / 173.5 against 172.2 / 173.5 / 173.9. Neither title is bound by the
+  triangle path, so neither gains RtCW's 2.3 %, and neither loses. Quake II's pictures: no pixel
+  above the threshold in any pair.
+- **Look before calling a frame changed.** `cmp_tl.py` flagged DOOM 3 frames 3 and 4: the largest
+  off-against-on difference (12.4 %, 15.3 %) exceeded the largest off-against-off one (9.9 %,
+  14.2 %). The contact sheets (`gate/look_d3_f*.png`, `gate/tl_sheet.py`) show frame 4's outlier is
+  a REFERENCE run that captured a different moment (12.5-15.3 % from every run, while the other five
+  agree within 1.3-4.4 %), and frame 3's lit-door flicker varies alike in both arms. With DOOM 3's
+  run-to-run spread of 10-14 %, a few tenths of a percent past it is no signal; list all the pairs,
+  and see which run is the odd one.
+- **Still to gate:** Counter-Strike 1.6 (our ICD) and System Shock 2 through ddglide, which sends
+  `GR_TRIANGLES` arrays in window coordinates too (`ddg_dev.c`). TRILIST stays a candidate until
+  they pass.
+
 ### 2026-12-20 (08:00) - V5 6000 (clean-room lane): ICD strips and the ICD cull leave RtCW where it was; strips can change pixels by rounding
 
 - **What a triangle costs to send** (glidelab tris, `.124`, our h5 Glide 094 C). With RtCW's vertex
