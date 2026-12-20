@@ -14,6 +14,41 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-20 (05:00) - V5 6000 (clean-room lane): our Glide 2 translator holds under 2x/4x/8x AA; UE1's own timedemos give Unreal Gold and Deus Ex a benchmark
+
+**g2on3 under plain multi-chip AA (queue H7, `.124`, one AA setting per clean boot)**
+(`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1219/g2on3_gates/aa/README.md`):
+- UT 436 GlideDrv 1024x768x16, four chips: **2x 59.0-59.2, 4x 43.0, 8x 24.4-24.5 fps.** Repeats agree to 0.2 fps.
+  No wedge, and SliAA was disarmed after every round.
+- Against 2026-09-30 (AmigaMerlin's glide2x over that day's h5 Glide): 4x identical, 8x 0.6 fps lower. Not like
+  for like: the Glide builds and kernel both differ, and the 8x row was one run.
+- **UT's own screenshot works under live AA.** With `RETRO_GLIDE_AA_LFB_READ=1` (our h5 Glide allows a READ lock
+  under AA only then), `Shot` returned a whole, correct 1024x768 frame at every level, with no wedge.
+  - UT's `TimeDemoCalc` drops any frame over 0.5 s, so the shot cell counts 2936 frames, not 2937, and its fps
+    matches the timed cells.
+  - It proves the stack renders correctly under AA and that the read is safe. It does not prove the AA: which
+    buffer or sample a READ lock returns under AA is not known.
+
+**UE1 `-benchmark` never exits, but the engine ships its own timedemos** (Wine, software renderer;
+`.../perf_1220/ue1_timedemo/`):
+- **Unreal Gold: `Unreal.exe Unreal.unr -nosound -EXEC=<file>` with `timedemo 1 0 <n>` in the file.**
+  - `Engine.TimeDemo.DoSetup` splices a TimeDemoInterpolationPoint into the intro flyby's `Path`, at Position 0.
+  - Each pass logs `Cycle #k: F FPS (N frames, S seconds)`, and the game runs `exit` after cycle n.
+  - No keypress is needed.
+- **Name the map.** Started bare, Unreal Gold opened Return to Na Pali's `UPack.unr` on the second try, although
+  the ini says `LocalMap=Unreal.unr`. That flyby has no `Path` point, so TimeDemo never logs a cycle and the game
+  never exits.
+- **Deus Ex ignores a map on its command line** (it always starts at `DX.dx`). From an `-EXEC=` file only engine
+  commands act: `ShowIntro` did nothing, while `open 00_Intro` loaded the intro.
+  - The console's TimeDemo logs `N frames rendered in S seconds ... Avg F fps` at each level change, so the intro's
+    summary appears when it hands over to `dxonly`.
+  - F10 bound to `Exit` quits the game cleanly.
+- **The run's length is real time below 200 fps.** Above 200 fps the engine advances game time by 5.0 ms a frame
+  (inferred, matching to three figures in both titles):
+  - Unreal Gold: 10381 frames x 5.0 ms = 51.9 s, the cycle measured at 124 fps.
+  - Deus Ex: 26717 x 5.0 ms = 133.6 s, the intro measured at 139 fps.
+  - So Wine's 500+ fps runs take 19-49 s, while on a Voodoo the flyby cycle is about 52 s and the intro about 134 s.
+    Size any wait from the slow figure.
 ### 2026-12-20 (03:20) - V5 6000 (clean-room lane): our splash photographed on the card; Unreal Gold's "ignores WM_CLOSE" is GlideDrv failing to go windowed
 
 - **Our vcrsplash on the card, for the first time.** The splash plays for about 1.6 s straight
