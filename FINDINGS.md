@@ -14,6 +14,36 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-21 (15:35) - Voodoo 2 (clean-room lane, `.243`): Quake II reads `s_khz` only at `S_Init`, so the 12-05 "22 kHz" rows played 11 kHz; on the P166 sound costs 6-13 % of the frame
+
+- **Quake II 3.20 opens its sound device once, in `S_Init`, before `autoexec.cfg` runs.** A rate
+  set in `autoexec.cfg`, or in the `fleetres.cfg` it execs, therefore takes effect only at the
+  next start, and only if the game quit cleanly and saved `config.cfg`.
+  - The 12-05 bench runs were killed after each timedemo. So their "22 kHz 16-bit" rows played
+    at 11 kHz, with 16-bit samples: `s_loadas8bit` is read at map load, which is after those
+    files.
+  - Today's runs pass `s_khz` on the command line, so the console reads "sound sampling rate:
+    22050".
+  - That alone explained most of the "10 % slower than 12-05" seen on 2026-12-21.
+- **What the sound costs on a P166** (3dfx's 3.02.02 glide2x under MiniGL, demo1 640x480,
+  interleaved; `retro-agent/voodoo-cleanroom/voodoo2/results/batch_20261221-145720_snd1221`,
+  `-150801_snd1221b`, `-152016_snd1221c`):
+  - off 24.85;
+  - 11 kHz 8-bit 23.2;
+  - 22 kHz 16-bit as staged 21.55;
+  - 22 kHz with Quake II writing the primary buffer 21.85;
+  - waveOut (`s_wavonly 1`) 23.2: 8 % faster than DirectSound at the same 22 kHz.
+- **3 % is left unexplained.** The 12-05 configuration exactly reads 23.2 today against 24.0
+  then. `.243` moved from DirectX 6.1a to 7.0 around 12-15. Quake II refuses an emulated
+  DirectSound driver, so this is the SB16's DirectSound driver. The agent went from 1.101 to
+  1.106.
+- **Ours against 3dfx's kit on the chip** (`batch_20261221-143327_ab1220`): MiniGL + our Glide 2
+  is +1.6 %, and 3dfxvgl + our Glide 3 is -0.7 %.
+- **Where the frame goes** (gated `FX_V2_PROF`): MiniGL 34 %, `ref_gl` 32 %, our Glide 2 17 %.
+- **3dfxvgl spends a third of its frame in code it generates at run time**, in private
+  allocations no module owns. The vintage SGL source has the same `__GL_CODEGEN` path.
+- The `nextserver` quit fix is proven on the chip: 44 runs, no kill.
+
 ### 2026-12-20 (15:45) - V5 6000 (clean-room lane): our h5 Glide read the registry on every SLI LFB read lock - 4.9 % of Serious Sam TSE's frame; read once, TSE is +4.9 %
 
 - **3dfx's `hwcSLIReadEnable`/`hwcSLIReadDisable` (h5 `minihwc.c`) look up
