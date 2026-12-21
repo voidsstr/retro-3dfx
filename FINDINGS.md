@@ -14,6 +14,17 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-21 (17:00) - Voodoo 2 (`.243`): correction - waveOut's 8 % lead over DirectSound was the uncached-memory lottery, not waveOut
+
+- **On the cached box (`MaxPhysPage=4000`) the three sound paths sit within about 2 %.**
+  Quake II demo1, our Glide 2, 22 kHz 16-bit: DirectSound secondary 25.05, primary
+  (`s_primary 1`) 25.6, waveOut (`s_wavonly 1`) 25.55, sound off 29.3
+  (`retro-agent voodoo-cleanroom/voodoo2/results/batch_20261221-164150_snd1221e`).
+- **The 15:35 entry below is wrong on one point:** its "waveOut beats DirectX 7's DirectSound by
+  8 %" compared runs whose memory landed in different halves of the 128 MB. Sound itself does
+  cost 14 % of the frame at 22 kHz 16-bit, and that is the game's own mixer.
+- The launchers keep DirectSound at 22 kHz 16-bit.
+
 ### 2026-12-21 (16:40) - Voodoo 2 (`.243`): the Deskpro 2000's L2 caches only the first 64 MB of its 128 MB, and Windows 98 hands a new process the uncached top first; `MaxPhysPage=4000` is +6-8 % in Quake II
 
 - **The 82439HX caches up to 512 MB only with its extended tag lines wired and `CC[ECE]` set.**
