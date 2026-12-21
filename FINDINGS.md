@@ -14,6 +14,29 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-21 (16:40) - Voodoo 2 (`.243`): the Deskpro 2000's L2 caches only the first 64 MB of its 128 MB, and Windows 98 hands a new process the uncached top first; `MaxPhysPage=4000` is +6-8 % in Quake II
+
+- **The 82439HX caches up to 512 MB only with its extended tag lines wired and `CC[ECE]` set.**
+  On `.243` Cache Control (52h) reads `41h`: ECE = 0, so the 256 KB L2 covers 0-64 MB. Read with
+  `scripts/fleet/win9x/pci9x.c` 1.1 `host` (read-only, two passes agree). **Never write CC or
+  the DRAM registers from Windows**: ECE = 1 without the tag RAM aliases memory above 64 MB in
+  the cache and corrupts it. The machine doc and `agent/tools/hwscan.c` both said "caches full
+  RAM"; neither was ever measured.
+- **Windows 98 allocates from the top.** `scripts/fleet/win9x/memlat9x.c` 1.1 (ring 3, RDTSC:
+  a second read of each 4 KB page in 64 KB groups, min of 7) puts an L2 page at ~1,629 clocks
+  and a DRAM page at ~2,911. A fresh 24 MB allocation came back 95 % DRAM; after nine Quake II
+  runs, 45 %. So every benchmark on this box carried a page-placement lottery - the "slow
+  afternoon" batches (24.85 fps sound off) and the 16:09 boot (27.4-27.8) differed by 11 % with
+  identical cells.
+- **`MaxPhysPage=4000` in `SYSTEM.INI` `[386Enh]` keeps Windows inside the cached 64 MB.**
+  One clean boot per arm, same nine cells: stock Glide sound off 27.6 -> 29.2, ours 27.5 ->
+  29.45, 22 kHz DirectSound +7-8 %; memlat then sees one speed (every page L2). 29.1-29.5 beats
+  every period P166 + Voodoo 2 Quake II demo1 number (26.7, 25.8). Cost: Windows has 64 MB
+  (23 MB free at idle). **Kept**; undo = `C:\WINDOWS\SYSINI.ORG` over `SYSTEM.INI` + reboot.
+  Detail: `retro-agent/docs/machines/192.168.1.243-N5R5L9.md`; fleetbook change #398.
+- **Lesson:** on a board of this era, check the cacheable limit before buying RAM past it - and
+  never compare two `.243` boots' absolute numbers without two boots per arm.
+
 ### 2026-12-21 (15:35) - Voodoo 2 (clean-room lane, `.243`): Quake II reads `s_khz` only at `S_Init`, so the 12-05 "22 kHz" rows played 11 kHz; on the P166 sound costs 6-13 % of the frame
 
 - **Quake II 3.20 opens its sound device once, in `S_Init`, before `autoexec.cfg` runs.** A rate
