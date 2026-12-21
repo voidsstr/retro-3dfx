@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-21 (17:50) - Voodoo 2 (clean-room lane, `.243`): Quake II is CPU-bound on the P166, so 800x600 costs nothing; vertex continuation loses 5 % on the cached box too; our Glide 2 equals 3dfx's under Quake II's MiniGL
+
+- **800x600 is free.** Quake II demo1, our Glide 2 `12edd324` under Quake II's MiniGL, DirectSound
+  22 kHz 16-bit: 640x480 25.1 / 24.4, 800x600 25.0 / 25.0, interleaved. At 25 fps 800x600 asks
+  the card for about 36 Mpixel/s of its 90, so the frame is the CPU's. The Voodoo launchers stay at
+  640x480 until someone has seen 800x600 on `.243`'s monitor (the runs scanned it out unwatched).
+- **Dynamic lights cost about 10 %** (`gl_dynamic 0`: 27.2 / 27.8). That is a ceiling covering the
+  game, the MiniGL and our download, of which our Glide's download is 2.1 % of the frame.
+- **`FX_GLIDE_LOD_DITHER` is free in speed** (25.0 / 25.3). Its picture is not judged yet: the
+  batch's shots landed on different demo frames, because the swaps a level load makes depend on
+  timing. Frame 150 is the console in every run.
+- **Vertex continuation stays off.** On the cached box with sound off (`tc1221`, three interleaved
+  passes): 3dfx's 3.02.02 Glide 29.0 / 29.3 / 29.0, our plain asm 29.2 / 29.1 / 29.2 (+0.2 %),
+  `V2_TRICONT=1` 27.7 / 27.7 / 27.5 (-5.0 %), `=3` 27.4 / 27.5 / 27.5 (-5.6 %). The research bet
+  that a CPU no longer stalled on uncached memory would make the saved bus writes pay was wrong:
+  on a P5 the extra compares cost more than the writes they save.
+- Evidence: `retro-agent voodoo-cleanroom/voodoo2/results/batch_20261221-171846_q2q1221` and
+  `batch_20261221-173315_tc1221`.
+
 ### 2026-12-21 (17:00) - Voodoo 2 (`.243`): correction - waveOut's 8 % lead over DirectSound was the uncached-memory lottery, not waveOut
 
 - **On the cached box (`MaxPhysPage=4000`) the three sound paths sit within about 2 %.**
