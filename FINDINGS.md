@@ -14,6 +14,19 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (18:30) - Clean-room ICD: `(int)(v + 0.5f)` is not round-to-nearest, and NaN through `(int)` is undefined
+
+- Found by the adversarial review of DOOM 3 NV10 stage 1 (ICD 0.1.107-nv10 candidate, fork
+  `retro3dfx-0107-nv10`). `glCombinerParameterfvNV(GL_NUM_GENERAL_COMBINERS_NV, &v)` converted the
+  float with `(int)(v + 0.5f)`. For v = 0.49999997f (0x1.fffffep-2) the float sum itself rounds up
+  to 1.0f, so a count that rounds to 0 (an `INVALID_VALUE`) was accepted as 1.
+- A NaN or an out-of-range float reaching an `(int)` conversion is undefined behaviour in C. The
+  plain `-O0` test build never shows it; UBSan (`-fsanitize=float-cast-overflow`) does.
+- The fix rounds on the float itself: refuse NaN and infinities first, truncate, then compare the
+  remainder with 0.5f. S0's exhaustive cross-check against the float reference `nvref.h` found 0
+  disagreements over 2,164,260,878 floats (`perf_1222/icdnv10/s0abc/ngc_xcheck.log`).
+- Look for the same idiom anywhere a GL float becomes an integer count or enum.
+
 ### 2026-12-22 (18:00) - V5 (both lanes): AmigaMerlin's FX_GLIDE_NO_DITHER_SUB is dead code - the V5's default dither is 3dfx's, and ours matches it
 
 - AmigaMerlin 3.1's `glide3x.dll` carries a `FX_GLIDE_NO_DITHER_SUB` string that our h5 Glide lacks.
