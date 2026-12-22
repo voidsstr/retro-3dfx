@@ -14,6 +14,31 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-21 (23:00) - V5 6000 (clean-room lane, `.124`): the VSA-100 cannot fetch its command FIFO from host memory - no bus mastering in PCI mode; two register bits NOT to try
+
+- **Verdict: no host-memory FIFO on `.124`, and no experiment is needed.** A PCI-configured VSA-100
+  is a write-only target. It has no REQ# pin, its Master Enable bit is read-only, and Min_Gnt and
+  Max_Lat are hardwired to 0 (Napalm spec 1.13 §16.3, §16.20-16.21; databook table 3.4). Its only
+  host-read path is AGP sideband (SBA, ST, GNT#), which is how an "AGP FIFO" works.
+  - `.124`'s own capture says AGP is strapped off on all four chips: miscInit1 bit 27 is 0, the
+    capability pointer is 0x60 (power management only, not 0x54), and the master bit reads 0.
+  - The HiNT bridge in front of them lists no AGP capability.
+  - 3dfx's Windows 2000/XP build never compiles its AGP FIFO (AFIFO=0). Win9x enables it only on
+    the single-chip Voodoo 4 4500 AGP. No open driver (`tdfxfb`, `xf86-video-tdfx`, DRM tdfx,
+    Linux Glide) ever used one.
+  - Full write-up with sources: `retro-agent`
+    `voodoo-cleanroom/docs/research/v5-1221/host-fifo.md`.
+- **Do NOT set cmdBaseSize0 bit 9 (AGP), and do NOT rewrite miscInit1 bit 27, on `.124`.** The
+  command processor would issue sideband requests nobody answers, or latch noise as commands while
+  GNT# sits pulled low. The likely result is CMD0 busy forever and a wedged engine that needs
+  someone at the box (inferred).
+- **What is left for RtCW's 27.6 % store stall:** fewer bytes (exact strips) and overlap in small
+  slices. The CPU can get only about 0.25-0.5 KB ahead of a 230 MB/s link (four 64-byte WC
+  buffers), so game code between draw calls cannot hide the transfer.
+  - The 094j COPYPLAN gate cut the per-float list walk out of `__grDrawTriangleList`, and RtCW moved
+    +0.8 % (not significant). The function is store-bound.
+  - A glidelab `overlap` mode, which measures the real lead, is being built.
+
 ### 2026-12-21 (22:30) - Voodoo 2 (clean-room lane, `.243`): GLQuake and Hexen II ship MiniGL 1.48 too (Hexen II +15-17 %); a Quake-family timedemo is not frame-deterministic; V5 6000 (`.124`): a flat profile counts the frames after the demo, RtCW's Glide time is the FIFO stores, DOOM 3's compaction is cache misses, TEXROUND passes
 
 - **GLQuake's and Hexen II's `VOODOO\OPENGL32.DLL` are MiniGL 1.48** (`4cfb7da7`, in place of Quake II
