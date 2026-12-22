@@ -14,6 +14,19 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (18:00) - V5 (both lanes): AmigaMerlin's FX_GLIDE_NO_DITHER_SUB is dead code - the V5's default dither is 3dfx's, and ours matches it
+
+- AmigaMerlin 3.1's `glide3x.dll` carries a `FX_GLIDE_NO_DITHER_SUB` string that our h5 Glide lacks.
+  It looks like a different dither default (the Voodoo 2's was: our cvg Glide drew 2x2 where 3dfx
+  3.02.02 draws 4x4 with subtraction). **It is not.** In 3dfx's later H5 source
+  (`3dfx Driver Code/H5/GLIDE3/SRC/GPCI.C`, `_GlideInitEnvironment`), line 1255 reads it, and lines
+  1521-1531 then set `disableDitherSub` from `SSTH3_ALPHADITHERMODE` unconditionally. Its default
+  is 1 ("Optimal"), so subtraction is off.
+- So the V5's default is 2x2 with no subtraction, in 3dfx's build and in ours (h5 also forces 2x2,
+  and dithering is off at 32 bpp). There is no parity fix to make. "Smoother" (`SSTH3_ALPHADITHERMODE=3`,
+  subtraction on) is only a possible gain beyond the reference, at 16 bpp. Judging it needs a
+  `vcrctl fbshot --clut` A/B on `.124`, then the user's eye.
+
 ### 2026-12-22 (17:45) - Voodoo 2 (clean-room lane): mglx milestone 1 - five things a MiniGL build taught us before it reached the box
 
 `voodoo-cleanroom/minigl/` (our own MiniGL, MIT) builds, passes its P54C audit and runs Quake II
