@@ -14,6 +14,56 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (10:45) - V5 6000 (clean-room lane, `.124`): D3SSE passes, the Glide copy plan is neutral and exact strips lose; the swap-pending count is not a lever; a profile that "ran" can be yesterday's file; Voodoo 2 (`.243`): a FIFO word costs 7.56 clocks, 1.64 when spread over FP work
+
+- **D3SSE passes and goes into ICD 0.1.105.** It builds DOOM 3's DOT3 palette with SSE1.
+  DOOM 3 640x480x32 read 12.0201 / 12.0269 / 11.9933 on, against 11.9267 / 11.9400 / 11.9267
+  off: +0.69 %, faster in every cell. The palette code fell from 1.52 % of the samples to
+  0.71 %; 627,045 of 746,857 palettes were built with SSE.
+- **COPYPLAN (Glide 094j) is neutral and not adopted.** RtCW +0.81 % in 3 of 5 pairs; Quake II,
+  Quake III, TSE, UT and DOOM 3 within +-0.2 %. `__grDrawTriangleList` (27.6 % of RtCW's demo) is
+  bound by its stores to the card over PCI-66, so fewer instructions around the stores do not
+  move it.
+- **Exact strips (XSTRIPS) are slower and not adopted.** Quake III's fans average 2.06
+  triangles, so a strip's header costs more than the vertices it saves. Quake III 16-bit
+  154.10 against 156.50 (off) / 158.00 (STRIPS); RtCW 16-bit 103.20 against 102.90 / 107.60.
+- **The swap-pending count is not a lever on four chips.** 1, 2 and 4 read the same in RtCW,
+  Quake III, Quake II and TSE (`perf_1221/swappend2`). The first sweep's "2 is slow in RtCW"
+  was RtCW's two speeds: in one boot on 0.1.104 + 094i, 3 of 20 runs read 98.6-100.0 and the
+  rest 102.2-105.9, whatever the setting. **Compare RtCW only in interleaved pairs, and never
+  read one run as a setting's effect.** `perf_1221/rtmodes` profiles 14 runs to find what the
+  slow ones do.
+- **A profiling step can hand back the previous day's profile, and nothing says so.**
+  - ICD 0.1.100 ignores `RETROGL_PROF_STACK` and `RETROGL_PROF_FRAME`. A run on it writes no
+    `.stk` and no `# mod` lines.
+  - The fetch downloaded the `.stk` that a 12-20 run had left on the box. It was byte-identical
+    (md5 `797a1cd2`) and was reported as TSE's stack profile on 094i.
+  - Every profile step now deletes the box's profile files first, checks with `DIRLIST` that
+    they are gone, and checks that the fetched file's `# mod` lines name the module bases of
+    the DLLs it meant to load.
+- **Two builds at one image base symbolise each other's samples silently.** ICD 0.1.100
+  (`aa5b20e2`) and 0.1.104 (`c8a1f86d`) both load at 0x63380000, so resolving a 0.1.100 profile
+  against 0.1.104's DLL gives plausible, wrong function names. Resolve against the DLL the run
+  loaded, and confirm it by md5.
+- **TSE on 0.1.100 + 094i** (`perf_1221/tsestk`, 50.8-52.4 fps): engine 42.8 %, our ICD 21.9 %,
+  our Glide 20.7 %, msvcrt 5.5 %. `__grSstStatus` (6.5 %) is `grFinish` under `grLfbLock` READ:
+  TSE's 1x1 `glReadPixels` per lens-flare depth point drains the board each time.
+- **UE1 on Glide** (`perf_1221/ue1prof`, `vcrsamp`, system32 094g): the game's modules are
+  71-80 % of the CPU and our glide3x 14-23 %; g2on3, the Glide 2 translator, is under 1 %.
+  `TlsGetValue` is 2.7 %, which 094i's TLSFAST should remove. Yet 094i's gate read UT 65.4
+  both ways. Open: a UE1 profile on 094i will tell whether the fast path was taken.
+- **Voodoo 2 (`.243`, P54C 166, 430HX):** WP13's `FX_V2_FIFORATE` (fork `voodoo2-g3-fiforate`
+  `deaaaa4`) timed 16,384 NOP words at the open.
+  - Back to back: 7.56 clocks a word, the same with the chip idle and behind four full-screen
+    clears. The PCI bus sets the rate (about 88 MB/s), not the chip.
+  - Spread between x87 work: 7.73 clocks over 6.09 of FP work alone, so a store exposes 1.64
+    clocks.
+  - So mglx's step C costs about 0.08M clocks a frame on the bus, not the pessimistic 0.3M,
+    provided its emit loop keeps the stores between FP instructions.
+  - Evidence: `voodoo-cleanroom/voodoo2/results/20261222-100457_fiforate`.
+- Evidence: `retro-agent` `voodoo-cleanroom/vcr-kmd/evidence/perf_1221/{icd0105_d3sse,
+  glide094j_copyplan,icd0105_xstrips,swappend2,tsestk,ue1prof}/README.md`.
+
 ### 2026-12-21 (23:00) - V5 6000 (clean-room lane, `.124`): the VSA-100 cannot fetch its command FIFO from host memory - no bus mastering in PCI mode; two register bits NOT to try
 
 - **Verdict: no host-memory FIFO on `.124`, and no experiment is needed.** A PCI-configured VSA-100
