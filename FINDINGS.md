@@ -14,7 +14,7 @@ it until a Voodoo card goes back in.
 
 ---
 
-### 2026-12-22 (14:50) - V5 6000 bench queue (host side): stopping a step by killing its bash orphans the running round
+### 2026-12-22 (14:40) - V5 6000 bench queue (host side): stopping a step by killing its bash orphans the running round
 
 - **A TERM or HUP sent to a queue step's bash alone does not stop the round it is running.** Bash runs
   the step's EXIT trap at once, so the box's hold is released and the restore runs. The foreground
