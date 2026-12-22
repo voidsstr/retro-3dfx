@@ -14,6 +14,20 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (17:00) - V5 6000 (clean-room lane): removing TlsGetValue from our h5 Glide saved under one point - the cost was the lookup, not the call
+
+- **094i's TLSFAST reads the context slot through the TEB inline instead of calling
+  `kernel32!TlsGetValue`.** Under 094g that call held 2.2-2.8 % of the busiest thread in UT 436, Unreal
+  Gold and Deus Ex (`perf_1221/ue1prof`). Under 094i it is not in the frame at all, and kernel32 as a
+  whole is 0.1 % (`perf_1221/ue1prof3`, every cell proven over 094i from g2on3's own log).
+- **But glide3x + kernel32 together barely moved:** 18.0 -> 17.1 % (UT), 25.4 -> 25.7 % (Unreal
+  Gold), 16.5 -> 16.2 % (Deus Ex). The samples moved onto the Glide entry points that make the lookup.
+  The fps agree: +0.2 %, +0.3 %, +1.5 % (noise) in `perf_1221/ue1gate`.
+- **So a profile line for a cheap call can be the price of the memory access it makes** [I]. Removing
+  the call removes the line, not the cost. The remaining lever is a single-context fast path (one
+  guarded global `gc`). It is worth at most 1-2 % of a UE1 frame, because the game's own modules take
+  71-80 %.
+
 ### 2026-12-22 (16:30) - Voodoo 2 (clean-room lane): Half-Life on `.243` - our Glide's dither default bands blended light; hw.dll's gamma override never fires; the deploy hold does not quiet the host
 
 From the Half-Life 1.1.0.8 campaign (`voodoo-cleanroom/voodoo2/results/hl1222/`). The staged launcher stays:
