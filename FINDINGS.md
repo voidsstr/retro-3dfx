@@ -14,6 +14,28 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (15:05) - clean-room ICD: Glide opens a TMU's LOD bias at 0.5 only on the h5 (Voodoo 4/5); a Voodoo 2/3/Banshee opens it at 0.0
+
+- **One board's Glide default is not every board's.** In Glide's `assertDefaultState`, the h5 Glide
+  writes `grTexLodBiasValue(tmu, 0.5F)` (`h5/glide3/src/gsst.c` 993/1015). The h3 (649/661), cvg
+  (1493/1506/1516) and sst1 (966/976/986) Glides write 0.0F, and their `grTexLodBiasValue` puts the
+  value straight into tLOD's LODBIAS field.
+- **The ICD 0.1.106-quality candidate's first build (I4) fell back to 0.5 on every board.** After each
+  open or MakeCurrent its bias shadow resets. In the default configuration (no application bias, no
+  `FX_LOD_BIAS`, no AA), a Voodoo 2/3 would then take +0.5 on every TMU at the first textured setup,
+  half a mip level blurrier, where 0.1.104 wrote nothing. The true-code harness counted 80 writes
+  against 0.
+  - Fixed in fork `retro3dfx-0106-quality` `455aae9`: the fallback is the TMU's own board's open bias
+    (0.5 only for `fxMesa->type >= GR_SSTTYPE_Voodoo4`). A context that asks for no bias writes none,
+    the same Glide calls as 0.1.104.
+  - `.124` (h5) would never have shown it. Only the adversarial review found it, from the Glide
+    sources.
+- **The test passed because its model hard-coded the fact in question.** `test_icd_lodbias_rule.c`
+  opened both TMUs at 0.5 by hand.
+  - Rule: a test model must never hard-code the hardware fact the change depends on.
+  - Run the true code (`tests/native/harness/icd_lodbias_real.c`) over every board type the driver
+    still claims to support.
+
 ### 2026-12-22 (14:40) - V5 6000 bench queue (host side): stopping a step by killing its bash orphans the running round
 
 - **A TERM or HUP sent to a queue step's bash alone does not stop the round it is running.** Bash runs
