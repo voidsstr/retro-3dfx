@@ -14,6 +14,31 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (17:45) - Voodoo 2 (clean-room lane): mglx milestone 1 - five things a MiniGL build taught us before it reached the box
+
+`voodoo-cleanroom/minigl/` (our own MiniGL, MIT) builds, passes its P54C audit and runs Quake II
+demo1 under Wine. It has not run on `.243` yet. Five things cost time:
+
+- **GCC moved an inlined function's x87 control-word restore past the caller's `ret`.** With
+  `mgl_flush` inlined into `glVertex*`/`glEnd`, the `fldcw` pair landed after the epilogue and was
+  reached by a backward jump, which the x87 audit reads as a loop. `mgl_flush` is now
+  `noinline`. Check the object code of anything that saves and restores the FPU control word.
+- **ld orders the import directory by the import libraries' PATHS.** The same tree built into
+  `out/` and into `/tmp` gave two md5s. The Makefile links inside its output directory, and two
+  builds are now byte-identical.
+- **3dfx's MiniGL answers `wglGetProcAddress("3DFX_set_global_palette")`: the extension name,
+  not a function name.** Its four builds hold that string in their lookup table and no
+  `SetPaletteEXT` string at all. Hexen II asks for the extension name and stops at video init on
+  NULL. mglx answers both names. Quake II never asks either; it uses `glColorTableEXT`.
+- **On the P5 an FDIV overlaps only INTEGER instructions.** `oow = 1/w` followed at once by
+  `x * oow` stalls the FMUL for the whole divide, 19 clocks at PC24, on every vertex. Issuing the
+  divide before the vertex's integer word copies hides part of it. It is the same arithmetic,
+  so parity is unaffected.
+- **Quake II uploads its paletted mip levels tightly packed and never calls `glPixelStorei`.**
+  Under GL 1.1's default 4-byte unpack alignment, the 2x2 level's second row is read from the
+  4x4 level's bytes. What 3dfx's MiniGL does is unobserved (Q9). mglx keeps the GL rule and logs
+  the case until the probe has asked 3dfx's DLL.
+
 ### 2026-12-22 (17:00) - V5 6000 (clean-room lane): removing TlsGetValue from our h5 Glide saved under one point - the cost was the lookup, not the call
 
 - **094i's TLSFAST reads the context slot through the TEB inline instead of calling
