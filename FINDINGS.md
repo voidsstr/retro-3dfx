@@ -14,6 +14,29 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (14:50) - V5 6000 bench queue (host side): stopping a step by killing its bash orphans the running round
+
+- **A TERM or HUP sent to a queue step's bash alone does not stop the round it is running.** Bash runs
+  the step's EXIT trap at once, so the box's hold is released and the restore runs. The foreground
+  child (`v56k_aa_round.py`, and the game it started on `.124`) keeps going. Bash then re-raises the
+  signal and exits 143 or 129, whatever the trap returns. The queue sees the step end and can start
+  the next READY step beside the orphan round.
+  - Reproduced on `ue1gate` and `ue1prof3` before their fix, in an offline simulator
+    (`perf_1221/ue1gate/sim/`). The round was orphaned (rc 143), the game and its staged Glide stayed
+    on the box, and the hold was gone while the round still ran.
+  - From their trap lines, most other `perf_1221` steps behave the same (they trap only EXIT; inferred,
+    not run).
+- **Until a step adopts `perf_1221/ue1gate/steplib.sh`, stop it by killing its whole process group**,
+  never its bash alone.
+- **The fix pattern (`steplib.sh`):**
+  - trap TERM/HUP/INT to record a stop;
+  - run the round in the background, with a wait that repeats when the trap interrupts it;
+  - end the round and every process below it by pid;
+  - close the UE1 game before unstaging its Glide;
+  - exit 1 ("STOPPED"), or 4 when the box is not as found.
+- Under a background or nohup launch, INT is ignored at bash entry and cannot be trapped. TERM and HUP
+  still work.
+
 ### 2026-12-22 (12:10) - V5 6000 (clean-room lane, `.124`): the CPU runs exactly ~940 B ahead of the bus, whatever the burst size or chip count
 
 - **The lead is about 940 B, or 4.1 us of bus time at 230 MB/s** (`perf_1221/overlap2`, glidelab's
