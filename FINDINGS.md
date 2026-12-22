@@ -14,6 +14,28 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (15:45) - host queue steps: an EXIT-trap put-back survives only the signals it traps and quiets (bash 5.3.9, measured)
+
+- **Measured on the dev host** (`voodoo-cleanroom/vcr-kmd/evidence/perf_1222/glide094l_fifostat/checks/bash_signals.txt`):
+  - an UNTRAPPED SIGQUIT is IGNORED by a bash script, which goes on running;
+  - an untrapped SIGPROF ends bash at once with NO EXIT trap (rc 155): the box is never put back;
+  - TERM and XCPU run the EXIT trap;
+  - **a terminating signal that arrives while the EXIT trap runs ends bash before the trap's next
+    line.** In the FIFOSTAT step's flow test this showed as rc 153 mid-put-back, with the ICD not
+    restored and the deployhold not released.
+- **The pattern that holds** (`run_fifostat.sh`):
+  - trap all 12 of INT TERM HUP QUIT USR1 USR2 ALRM PIPE XCPU XFSZ VTALRM PROF;
+  - in the put-back, make them quiet (`quiet_signals`) and ignore PIPE and XFSZ outright
+    (`trap '' PIPE XFSZ`). Echoing a message for them on a dead pipe ended bash in SIGSEGV
+    (rc 139);
+  - set the "cleaned" flag only after the put-back.
+- **The other queued `.124` steps have the narrower traps.**
+  - `glide094k` traps EXIT only; `icd0106q` traps INT/TERM/HUP/USR1/USR2/ALRM; `icd0105` traps
+    INT/TERM/HUP plus EXIT.
+  - The risk is low: their stdout is a file, and nothing sends PROF or XCPU.
+  - Copy the 12-signal pattern into the next gate rather than into running ones. Together with the
+    14:40 entry: stop a step by its process group, never by killing its bash alone.
+
 ### 2026-12-22 (15:05) - clean-room ICD: Glide opens a TMU's LOD bias at 0.5 only on the h5 (Voodoo 4/5); a Voodoo 2/3/Banshee opens it at 0.0
 
 - **One board's Glide default is not every board's.** In Glide's `assertDefaultState`, the h5 Glide
