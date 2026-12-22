@@ -14,6 +14,43 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (11:40) - V5 6000 (clean-room lane, `.124`): RtCW's two speeds are the game's first demo frame; the CPU runs at least 920 B ahead of the bus
+
+- **RtCW's timedemo clock includes the demo's first frame, and the game's own work in that frame
+  varies by up to about 135 ms.** That alone moves the reported fps between 100.7 and 104.9.
+  - The run: 14 profiled runs in one boot, on ICD 0.1.104 + Glide 094i.
+  - Locating the game's 421 frames: F is the frame after the load's draw-all-images frame and a
+    sub-ms frame. The count runs F through F+420.
+  - F+420 is, in all 14 runs, the long frame where the game prints its result and then resolves
+    `wolfmotd.idsoftware.com`. That lookup is outside the clock.
+  - The other 419 frames run 105.2-106.3 fps in every run: a 1.0 % spread, against 4.2 % in the
+    game's own figure.
+  - The clock covers 65-73 ms of F in the seven fastest runs. There F is mostly our Glide's texture
+    downloads and the clip test.
+  - In the other seven it covers 82-200 ms. The extra is the game's own code (`cgame_mp_x86`,
+    `wolfmp`, `ddraw`), with the thread blocked for 41-70 % of the frame.
+  - **For an RtCW A/B, compare the body fps** (`rtmodes/analyse_rtmodes.py`), or many interleaved
+    runs.
+  - The first draft blamed the DNS frame after the demo. The game's log prints its result before
+    that lookup.
+- **The CPU runs at least 920 B (4 us) ahead of the V5 6000's PCI-66 bus** (`perf_1221/overlap`,
+  glidelab).
+  - Groups of up to 896 B drain whole under a register-only spin, less 0.09 us a triangle of
+    issue cost.
+  - 1.8-3.5 KB groups hide the sweep's whole 4 us spin.
+  - host-fifo.md had estimated 0.25-0.5 KB from the CPU's own buffers. The rest is posted beyond
+    the CPU (inferred).
+  - The bus runs 230-231 MB/s with one chip or four.
+  - So the lead limits neither overlap design. Fused emission is bounded by the ICD's ~1 ms of
+    per-vertex work in RtCW. A shadow-FIFO "software bus master" is bounded by the 2.66 ms stall.
+  - `overlap2` (queued) measures the actual lead.
+- **RtCW's demo body, pooled over the 14 runs** (5,866 frames, 9.45 ms each):
+  - the game: 3.54 + 0.51 ms;
+  - our Glide: 3.08 ms, of which `__grDrawTriangleList` (the CPU stalled on the bus) is 2.66 ms;
+  - our ICD: 2.04 ms;
+  - chip waits: under 0.1 ms.
+- Evidence: `retro-agent` `voodoo-cleanroom/vcr-kmd/evidence/perf_1221/{rtmodes,overlap}/README.md`.
+
 ### 2026-12-22 (10:45) - V5 6000 (clean-room lane, `.124`): D3SSE passes, the Glide copy plan is neutral and exact strips lose; the swap-pending count is not a lever; a profile that "ran" can be yesterday's file; Voodoo 2 (`.243`): a FIFO word costs 7.56 clocks, 1.64 when spread over FP work
 
 - **D3SSE passes and goes into ICD 0.1.105.** It builds DOOM 3's DOT3 palette with SSE1.
