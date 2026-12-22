@@ -14,6 +14,36 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-21 (night) - Voodoo 2 (clean-room lane, `.243`): reading the third colour buffer changed the buffer allocation under a chip still drawing - our Glide's magenta stripes, fixed; and Win98's `timeGetTime` costs Quake II 0.30 %, not the profile's 3.4 %
+
+- **The stripes were OURS.** 3dfx MiniGL 1.45, 1.48 and SiN's drew diagonal magenta bands over
+  every third frame we captured over our Glide 2 (weapon gone, cyan blocks on the HUD), the same
+  frames every run; Quake II's own MiniGL never did. 3dfx's Glide had never been photographed, so
+  this could not be called. `voodoo-cleanroom/voodoo2/tools/g2shot` is a `glide2x.dll` that jumps
+  every export into 3dfx's 3.02.02 (renamed `G2STOCK.DLL`) and captures at the swap: 3dfx's
+  Glide drew all 32 frames of the window clean.
+- **Cause:** those three MiniGLs open 3 colour buffers + 1 aux; the third buffer's tiles read back
+  swapped, so `grLfbReadRegion` writes `fbiInit5` for "3 colour, 0 aux", reads, and writes it
+  back. `sst1InitAllocBuffers` writes the register straight to the chip, not through the command
+  FIFO, and upstream did it BEFORE `grLfbLock`'s idle - so the end of the frame still queued drew
+  with no depth buffer, its depth writes in colour memory (a tilted plane's depth read as RGB565
+  = diagonal bands). Glide 3's copy never idled for a read at all (`fifoLfbP`, set so the lock
+  accepts the third buffer, also skips the lock's idle).
+- **Fix** (fork `voodoo2-g3` `9b594e6`): idle first, in both Glides. 0 of 32 striped for all
+  three MiniGLs on `.243`, frames matching 3dfx's within dither. In play it cost one corrupted
+  frame per screenshot of the third buffer; it spoiled every capture of those MiniGLs.
+- **General lesson:** a write that bypasses the command FIFO (any `fbiInit*`, `sst1Init*`) must
+  be preceded by an idle, or the queued tail of the frame renders under the new state.
+- **Timer:** every `FX_V2_PROF` profile put 3.0-3.6 % on WINMM `timeGetTime`'s VxDCall return.
+  Counted directly (`FX_V2_TGT`, fork `aaedcaf`): 2.00 calls a frame at 8,214 clocks = 0.30 %
+  (`scripts/fleet/win9x/timer9x`: 2,008 clocks in a tight loop, `QueryPerformanceCounter` 777,
+  `GetTickCount` 24). A TSC clock in its place: fps identical, 29.6/29.4/29.5 both arms. **A
+  sampled hot VxDCall return is scheduling bias; count before optimising.**
+- **Win98 `EXEC`:** the agent runs `command.com /c`, which does not wait for a GUI-subsystem
+  program - a runner for such a tool must poll its output for the last line.
+- Evidence: `retro-agent` `voodoo-cleanroom/voodoo2/README.md` (2026-12-21 night), plans
+  `tgt1221.json`, `lfb1221.json`.
+
 ### 2026-12-21 (17:50) - Voodoo 2 (clean-room lane, `.243`): Quake II is CPU-bound on the P166, so 800x600 costs nothing; vertex continuation loses 5 % on the cached box too; our Glide 2 equals 3dfx's under Quake II's MiniGL
 
 - **800x600 is free.** Quake II demo1, our Glide 2 `12edd324` under Quake II's MiniGL, DirectSound
