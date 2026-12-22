@@ -14,6 +14,41 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (16:30) - Voodoo 2 (clean-room lane): Half-Life on `.243` - our Glide's dither default bands blended light; hw.dll's gamma override never fires; the deploy hold does not quiet the host
+
+From the Half-Life 1.1.0.8 campaign (`voodoo-cleanroom/voodoo2/results/hl1222/`). The staged launcher stays:
+MiniGL 1.45 over 3dfx's Glide, 640x480, 25.44 fps renderer-only, 19.86 as played. No GL path is faster
+than another: every difference is 1.5 % or less, against a 5 % spread inside one arm.
+
+- **Our Glide dithers 2x2 with no blend dither subtraction unless told otherwise.**
+  - The cause is `GLIDE_GETENV("SSTH3_ALPHADITHERMODE", 1)`. Its default of 1 sets `disableDitherSub`,
+    and `grDitherMode` then picks `SST_DITHER2x2` and clears `SST_ENDITHERSUBTRACT`.
+  - 3dfx's Glide 3.02.02 draws a 4x4 pattern on the same frames.
+  - The result is banded, warm ceiling-light glows: median 22 levels apart, worst 601 px against 3dfx's
+    Glide.
+  - Mode 3 (4x4 with subtraction) gives smooth glows and comes close (median 3, worst 319 px). Its
+    speed is not measured.
+  - This is 3dfx's own released code, so the h5 tree carries the same default. **It is a quality
+    default to fix, on any title that blends at 16 bpp**, not something Half-Life does.
+- **hw.dll forces `SSTV2_GAMMA`/`SST_GAMMA`/`SSTH3_GAMMA` = 1.0 only when `QGL_Init`'s second argument
+  contains `3dfxgamma`.** `3dfxgl.dll` does not, so the staged path runs at `.243`'s registry gamma
+  (1.30). The design had assumed the opposite.
+- **"Invalid page fault in KERNEL32.DLL at 0167:bff9dfff" at quit is kernel32 re-raising.**
+  - The instructions at bff9dfef-bff9dffa are `push 0 / push 0 / push 1 / push C0000005h / call`, so the
+    dialog's address is the re-raise, not where the fault happened.
+  - It hit every renderer, 26 of 60 runs. On the staged path it was 4 of 14 runs at 640x480.
+  - The cause is open.
+- **A GoldSrc demo carries the view it was recorded in.** The software renderer recorded at 400x300,
+  and the GL renderer draws into that view: a 400x300 corner of a 640x480 screen. The runner plays a
+  copy rewritten to each run's mode.
+- **`-d3d` draws on the primary display.** `hw.dll` calls `DirectDrawCreate(NULL)`, which on `.243` is
+  the Cirrus GD5436, not the Voodoo 2: under 0.74 fps.
+- **`deployhold` keeps only `retro-autodeploy` off a box.**
+  - `retro-gameindex` still probed `.243` every 5 minutes and read five favourites files. The chat
+    daemon re-claimed it about every 10 minutes.
+  - They landed inside 10 to 20 of the 28 timed demos. No arm was favoured, but it is noise that a
+    timed run must not have.
+
 ### 2026-12-22 (16:15) - V5 6000 (clean-room lane): 094i passes under UE1, proven per cell; Deus Ex's timedemo cannot rank Glides at four runs
 
 - **The UE1 rows the 094i gate never ran are covered** (`voodoo-cleanroom/vcr-kmd/evidence/perf_1221/ue1gate`,
