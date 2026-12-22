@@ -14,6 +14,32 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-21 (20:15) - Voodoo 2 (clean-room lane, `.243`): Quake II's library trees ship MiniGL 1.48 (+1.2 % with sound, +4.3 % without); a RAM change re-hashed the box and its next sync ran uncurated; XP sampling-profiler facts
+
+- **MiniGL 1.48 is staged.** Both Quake II trees carry Kingpin's 3dfx MiniGL 1.48 (`4cfb7da7`) as
+  `3dfxgl.dll` (`retro-agent` `scripts/fleet/stage-win9x.py` `Q2_MINIGL`), proven through GAMESYNC.
+  Run as the launcher runs it (DirectSound 22 kHz) it is 25.6 against Quake II's own 25.3 fps, every
+  run ahead. With sound off the lead was 4.3 %: the per-frame saving falls from 1.4 ms to 0.5 ms
+  when the game's mixer runs, cause unknown. **Price a driver change in the shipped configuration,
+  not only in the quiet one.**
+- **Any change to what `HWPROFILE` reports mints a new gate profile hash** - RAM too (16 MB
+  buckets), not just the no-EDID panel. `MaxPhysPage=4000` made `.243` 63 MB; no
+  `_gamegate\<hash>.txt` existed for the new hash, the agent fell back to its local rules (which
+  cannot see an operator's curation) and planned 30 GB, StarCraft ("not wanted") first. Fix:
+  `<new> @follows <old>` in `scripts/gamegate/overrides.txt`, `publish_all.py <ip>`, and check with
+  `publish_all.py --verify-only <ip>` after any hardware or OS-memory change.
+- **XP, for any 1 kHz sampler** (`voodoo-cleanroom/tools/vcrsamp`, verified in the XP SP3 build VM):
+  `Sleep(1)` under `timeBeginPeriod(1)` sleeps ~2 ms (511 Hz); a `timeSetEvent` periodic event
+  reaches 996-1000 Hz. An exiting process's threads are gone before its process handle signals.
+  `GetThreadTimes` moves in 15.6 ms ticks (10 ms under Wine). Wine 8.0 supports cross-process
+  `SuspendThread`, `GetThreadContext`, `ReadProcessMemory`, `NtQueryInformationThread` and
+  `EnumProcessModules`.
+- **UE1 symbol coverage is thin:** in the library's UT 436, `Engine.dll` exports 2355 names and
+  `Core.dll` 2003, but `Render.dll` only 90 and `GlideDrv.dll` 43, so a profile there names only
+  "after this export".
+- Evidence: `retro-agent` `voodoo-cleanroom/voodoo2/README.md` (2026-12-21 night, "both Quake II
+  trees"), `docs/machines/192.168.1.243-N5R5L9.md`, `voodoo-cleanroom/tools/vcrsamp/README.md`.
+
 ### 2026-12-21 (night) - Voodoo 2 (clean-room lane, `.243`): reading the third colour buffer changed the buffer allocation under a chip still drawing - our Glide's magenta stripes, fixed; and Win98's `timeGetTime` costs Quake II 0.30 %, not the profile's 3.4 %
 
 - **The stripes were OURS.** 3dfx MiniGL 1.45, 1.48 and SiN's drew diagonal magenta bands over
