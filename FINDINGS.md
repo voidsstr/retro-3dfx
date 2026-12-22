@@ -14,6 +14,60 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-21 (22:30) - Voodoo 2 (clean-room lane, `.243`): GLQuake and Hexen II ship MiniGL 1.48 too (Hexen II +15-17 %); a Quake-family timedemo is not frame-deterministic; V5 6000 (`.124`): a flat profile counts the frames after the demo, RtCW's Glide time is the FIFO stores, DOOM 3's compaction is cache misses, TEXROUND passes
+
+- **GLQuake's and Hexen II's `VOODOO\OPENGL32.DLL` are MiniGL 1.48** (`4cfb7da7`, in place of Quake II
+  3.20's `332ee07b`; `retro-agent` `scripts/fleet/stage-win9x.py` `MINIGL_148`).
+  - GLQuake on `.243`: demo1 51.5 against 50.1, demo2 52.2 against 51.3 (`voodoo2/results/glq148_1221`).
+  - Hexen II (`glh2.exe`): demo1 28.9 against 24.7 fps, **+17 %**; demo2 23.1 against 20.1, **+15 %**
+    (`voodoo2/results/glh148_1221`).
+  - Every 1.48 run beat every 332ee07b run. The same file gives Quake II +1.2 % and GLQuake +2-3 %, but
+    Hexen II +15-17 %. **Measure each title; the gain of a MiniGL does not carry over.**
+- **A Quake-family timedemo is not frame-deterministic, so a frame-by-frame picture check needs a
+  control.** Quake moves entities by real frame time, so frame N is a different moment in every run.
+  - GLQuake: two runs of ONE MiniGL differed more (median 32,511 px a frame) than the two MiniGLs.
+    `+host_framerate 0.02 +con_notifytime 0` fixed it: walls, weapon and HUD became pixel-identical.
+  - **Hexen II does not repeat itself even with the clock fixed:** one MiniGL against itself, a
+    median of 50,000-55,000 px a frame. Its lightmaps animate with game time, and the menu's cursor
+    spins, so the frames show blocks that move between runs.
+  - The test is then the KIND of difference: no colour bias, the same block pattern, and an animated
+    status bar that differs by the same amount in both kinds of pair.
+  - **Before calling a difference a driver's, measure the same driver against itself.**
+- **Our Glide 2's `FX_V2_SHOT` captures the BACK buffer in `grBufferSwap`, before the swap**, so
+  frame N is exactly the Nth frame drawn, whatever the buffering (`gglide.c`). Under capture
+  `glh2.exe`'s timing changes, so frame checks and timing runs are separate runs.
+- **A flat sampling profile counts the frames after a timedemo, and those can be most of a "wait".**
+  - DOOM 3's "8 % blocked in the kernel" (`perf_1221/d3stk`) was the game's own 60 Hz `Sleep` after
+    the demo ended. Inside the demo's frames all system modules are 1.1 %.
+  - RtCW's flat profile charged 23 % to Glide's waits on the board (`_grBufferNumPending`,
+    `_grSstStatus`, `perf_1221/rtstk`). In the demo's frames they are about 0.
+  - **Select the demo's frames (`icdprof.py --stacks ... --frames from:N,to:M`) before ranking
+    anything.**
+- **RtCW 1024x768x16's Glide time is the FIFO stores, not the copy loop.** Inside the demo,
+  `__grDrawTriangleList` is 27.6 % of the frame (2.7 ms). Mapping its samples to our own DLL's
+  instructions puts them on the per-word store into the write-combined command FIFO and the load
+  beside it. The list path sends three vertices of about nine words per triangle; the lever is
+  fewer bytes on the bus (strips, packed colour), not a faster loop. Glide 094j COPYPLAN, a
+  straight-line copy, is gating on `.124` now and is the test of that reading.
+- **DOOM 3's vertex compaction (`RETROGL_TNL_COMPACT`) is 8 % of the demo at about 140 cycles an
+  index, and almost all of it is cache misses.**
+  - Its samples by instruction: the min/max pass 20 %, the unique-vertex stamps 22 %, the gather's
+    second stamp pass 12 %, the per-array gathers 25 %, and saving all 16 array descriptors 5 %.
+  - The per-array gathers re-read the same interleaved 60-byte vertices once per array.
+  - Candidate 0.1.105-compact2 (one fused index pass, one gather loop with prefetch, exact) is being
+    built (`perf_1221/icd0105_compact2`).
+- **ICD 0.1.105 TEXROUND passes** (`perf_1221/icd0105tr`). 16-bit textures store each channel as the
+  nearest code under the VSA-100's MSB replication instead of truncating. Quake III's frozen frame
+  comes 3.32 dB closer to the 32-bit-texture reference at 32 bpp, 2.06 dB at 16 bpp. Blue's mean
+  error goes from -2.0 to -0.6. The speed is unchanged (155.07 against 155.10).
+- **V5 6000, cfg 7 (4x AA, four chips):** below 1024 px the video's default 2x2 box filter (a
+  second line stream out of drawing memory, `minihwc.c hwcInitVideo`) costs Quake III 640x480x32
+  7.5 %, 800x600x32 15 % and Quake II 800x600x16 15.7 %. Point sampling (`SSTH3_OVERLAYMODE=-1`) or
+  the 4x1 tap (`2`) gets it back. At 1024x768 the filter is not used. The default is a picture call:
+  multi-chip AA cannot be photographed, so it waits for the operator's CRT (`perf_1221/aafilt`).
+- **The SLI band height is no lever on four chips:** 16 lines equals the default 32, and 8 lines is
+  1.1-1.8 % slower in Quake III 32-bit (`perf_1221/sliband`). A band height moves no pixel.
+
 ### 2026-12-21 (20:15) - Voodoo 2 (clean-room lane, `.243`): Quake II's library trees ship MiniGL 1.48 (+1.2 % with sound, +4.3 % without); a RAM change re-hashed the box and its next sync ran uncurated; XP sampling-profiler facts
 
 - **MiniGL 1.48 is staged.** Both Quake II trees carry Kingpin's 3dfx MiniGL 1.48 (`4cfb7da7`) as
