@@ -14,6 +14,35 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (11:50) - V5 6000 (clean-room lane, `.124`): a Glide staged beside a UE1 game is never loaded - g2on3 takes its Glide 3 from system32; the 094i gate never tested UT99, Unreal Gold or Deus Ex
+
+- **The bench's `+ours` staging never reached the UE1 titles.**
+  - `+ours` stages the candidate Glide 3 as `<game>\System\glide3x.dll`.
+  - UT99, Unreal Gold and Deus Ex reach Glide 3 through system32's `glide2x.dll`, our g2on3. It loads
+    its Glide 3 by full path: `FX_G2ON3_GLIDE3` if set, else the copy beside itself in system32
+    (`g2on3.c` `g3_open`).
+  - It never looks in the game's folder. That is deliberate, so that a game-local nGlide cannot
+    capture it.
+  - The ICD titles are unaffected. The ICD imports Glide 3 by name, so the copy beside the exe wins,
+    and the profiles' `# mod` lines confirm it.
+- **The bench's evidence said otherwise.**
+  - Every such cell logged "glide3x `<game>\System\glide3x.dll` md5 `877684c2`". That is the file it
+    staged, not the file the game loaded.
+  - `ue1prof2`'s own module check caught it: UT's process held system32's `d2c099dc`.
+- **What it voids:**
+  - The 094i gate's UT99, Unreal Gold and Deus Ex rows at cfg 5, and UT99's rows at 4x and 8x,
+    compared 0.94g with 0.94g. Deus Ex's 133.0 against 139.9 is one DLL's run-to-run noise.
+  - COPYPLAN's UT99 row ("the generic plan") never ran COPYPLAN.
+  - `ue1prof2` profiled 0.94g again.
+  - **094i has never run under a UE1 title.** `deploy0104` would put it there; its smoke round has
+    one UT cell with a 3 % floor.
+- **Rule:** prove which DLL a process loaded from the process itself (a module list, or g2on3's
+  `FX_G2ON3_LOG` line "over <path>"), never from what the harness staged.
+- **Next:** `perf_1221/ue1gate` (A/B with `FX_G2ON3_GLIDE3` and a g2on3 log per cell), `ue1prof3`,
+  and a bench fix that sets both for `+ours` and checks the log. All three are being written now.
+- Evidence: `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1221/ue1prof2/modules_ut.txt`; the
+  corrections in `glide094i/README.md` and `glide094j_copyplan/README.md`.
+
 ### 2026-12-22 (11:40) - V5 6000 (clean-room lane, `.124`): RtCW's two speeds are the game's first demo frame; the CPU runs at least 920 B ahead of the bus
 
 - **RtCW's timedemo clock includes the demo's first frame, and the game's own work in that frame
