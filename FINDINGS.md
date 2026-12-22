@@ -14,6 +14,22 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (12:10) - V5 6000 (clean-room lane, `.124`): the CPU runs exactly ~940 B ahead of the bus, whatever the burst size or chip count
+
+- **The lead is about 940 B, or 4.1 us of bus time at 230 MB/s** (`perf_1221/overlap2`, glidelab's
+  overlap mode).
+  - Groups of 1.8-28 KB with 8-100 us spins hide 3.78-4.14 us, median 4.07 us, at cfg 0 and at cfg 5.
+  - Groups of 57-168 KB scatter more around the same level.
+  - The first sweep's "at least 920 B" was nearly all of it.
+- **The FIFO interleave is therefore a slicing problem.**
+  - After each burst of FIFO writes, the CPU can hide at most about 4.1 us of bus time.
+  - A software bus master must cut the frame into slices of at most about 940 B, each followed by at
+    least 4.1 us of other work.
+  - RtCW's 2.66 ms stall per frame needs at least 650 slices, in roughly 6.4 ms of non-Glide CPU work.
+  - Bigger slices gain nothing.
+- Where the 940 B sit (write-combining, the northbridge, the HiNT bridge, the VSA-100's PCI interface)
+  is not measured. One chip and four read the same.
+
 ### 2026-12-22 (11:50) - V5 6000 (clean-room lane, `.124`): a Glide staged beside a UE1 game is never loaded - g2on3 takes its Glide 3 from system32; the 094i gate never tested UT99, Unreal Gold or Deus Ex
 
 - **The bench's `+ours` staging never reached the UE1 titles.**
