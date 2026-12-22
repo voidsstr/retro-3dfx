@@ -14,6 +14,28 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (16:15) - V5 6000 (clean-room lane): 094i passes under UE1, proven per cell; Deus Ex's timedemo cannot rank Glides at four runs
+
+- **The UE1 rows the 094i gate never ran are covered** (`voodoo-cleanroom/vcr-kmd/evidence/perf_1221/ue1gate`,
+  1024x768x16, cfg 5, 4 chips, no AA):
+
+  | title | 094g | 094i | change |
+  |---|---|---|---|
+  | UT 436 | 65.44 | 65.58 | +0.2 % |
+  | Unreal Gold | 180.33 | 180.88 | +0.3 %, every 094i run above every 094g run |
+  | Deus Ex | 139.99 | 142.08 | +1.5 % |
+
+- **Every timed cell proved which Glide it ran from g2on3's own log.** The log shows the file g2on3
+  opened, and that file's md5. The context address lies inside that DLL's image (094g 0x6e4b3574,
+  094i 0x630b7574). Before the bench fix, a UE1 `+ours` cell could not tell, because g2on3 loads its
+  Glide 3 by full path from system32 and never from the game's folder.
+- **Deus Ex's timedemo is noise at this run count.** Arm A alone spanned 131.7-153.5 fps (21.8),
+  against 0.4-0.5 fps for UT and Unreal Gold on the same boot.
+  - So a Deus Ex A/B with three or four runs per arm cannot show any effect under about 10 %.
+  - Use more runs or a per-frame time log before ranking anything on Deus Ex.
+- **For the 094i + 0.1.104 deploy (waiting on the operator):** UE1 costs nothing, so the step's UT
+  floor of 63.2 stands.
+
 ### 2026-12-22 (15:45) - host queue steps: an EXIT-trap put-back survives only the signals it traps and quiets (bash 5.3.9, measured)
 
 - **Measured on the dev host** (`voodoo-cleanroom/vcr-kmd/evidence/perf_1222/glide094l_fifostat/checks/bash_signals.txt`):
