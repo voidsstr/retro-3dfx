@@ -14,6 +14,24 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (02:10) - V5 6000 (clean-room lane, `.124`): measured, a shadow command FIFO would make RtCW about 14 % faster, but only with a 64 KB mirror mapped 16 times; XP gives user mode no write-combined memory
+
+From `voodoo-cleanroom/vcr-kmd/evidence/perf_1222/{glide094l_fifostat,ringcost,shadowsim}/`.
+- **Real traces of our h5 Glide's command FIFO** (an instrumented build, `FX_GLIDE_FIFOSTAT`) show RtCW 16-bit
+  stalling 1.576 ms of its 9.74 ms frame on the PCI FIFO; Quake III 0.30 of 6.40 ms, Serious Sam 1.0 of 25.5.
+  The simulator's model of today reproduces RtCW's stall within 11 %.
+- **A plain 1 MB cached mirror costs more than it saves** on the Athlon XP (64 KB L1D, 256 KB L2): writing a
+  700 KB frame into it costs 2.64 cycles a byte of misses, 0.92 ms a frame, and makes Quake III and Serious Sam
+  slower. **A 64 KB page-file section mapped 16 times back to back** gives the same 1 MB of addresses at 0.02
+  cycles a byte, because every view hits the same physical 64 KB.
+- **Predicted with those measured costs:** RtCW +13.8 % (+13.2 to +14.3 % over a cold cache, a polluted one,
+  an MMX copy and both `PREFETCHW` placements), Quake III +2.4 %, Serious Sam +1.9 %. The design's go/no-go
+  was +3 %, so the shadow FIFO goes ahead (P1) with the aliased mirror.
+- **XP refuses write-combined user memory:** `VirtualAlloc` with `PAGE_WRITECOMBINE` (0x404) fails with error
+  87 on XP SP3. Uncached user memory works (0x204), and reads from it cost 272 cycles a line against 1.8 cached.
+- **`PREFETCHW` does not help** a ring the CPU writes in order: ahead of the stores it costs more on a warm
+  ring, and on a cold one it gains under 0.03 ms a frame.
+
 ### 2026-12-23 (01:07) - Voodoo 2 (clean-room lane, `.243`): our Glide 2 packed each vertex colour into one word, while 3dfx's 3.02.02 keeps the fraction. Unpacked, through setup procs of its own, Quake II's frames are 3dfx's bit for bit and 1 % faster, so it is deployed for Quake II
 
 From `voodoo-cleanroom/voodoo2/results/iter1222/` (README, MEASURE.md, apply/APPLY.md).
