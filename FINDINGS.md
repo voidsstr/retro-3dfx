@@ -14,6 +14,59 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (11:45) - V5 6000 (clean-room lane, `.124`): Counter-Strike's slow runs wait on the disk (pages read in, r = -0.95), not on the CPU clock or the ICD; and the Half-Life CD key had been committed inside four Dr Watson dumps
+
+From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/cswarm/` (README "Result", `cswsum.txt`).
+
+**The probe.**
+- 28 Counter-Strike 1.6 cells (1024x768x32, cfg 5), with XP's own counters read around every cell.
+- Arms: A was 0.1.105 `a73eb2b5` and B was 0.1.106 `8b5f1da7`; Glide 094g `d2c099dc`.
+- The box was put back as found.
+
+**What it rules out.**
+- **The CPU clock.** The TSC read 2004.5 MHz on all 56 reads. The CPU loop took 400.2 ms before slow
+  cells and 399.8 ms before the fastest, at both priorities, with other threads at 0 %.
+- **Other processes.** `csrss` took about 1.5 s and `explorer` about 1.2 s in every cell, slow or fast.
+- **A CS setting.** `config.cfg` kept the same md5 across all 28 cells.
+- **Uptime.** At 26 minutes, TSE still sent the next run down to 62.3 fps.
+- **A pool leak.** The pool grew in steps and does not follow the fps.
+
+**What follows the fps.**
+- Pages read in during the cell: r = -0.95. Slow cells read about 90 MB and fast ones about 40 MB.
+- The extra 2,300 read operations cost about 4.8 ms each, which matches the 11 s of extra demo time.
+- Pagefile writes (about 8 MB) happened in the first runs after the boot only.
+
+**What is not explained.**
+- Warm cells still spread 86-131 fps (CV about 10 %). Two cells that read in the same 10,000 pages ran
+  105.7 and 131.3 fps.
+- **CS on `.124` cannot settle a small ICD or Glide A/B.** A 3 % difference needs over 100 runs per arm.
+  Gate on Quake II, Quake III and RtCW; use CS for large effects and pictures only.
+- **Every CS run takes 71-84k demand-zero faults**, about 290 MB of fresh pages on a 255 MB box.
+  - Which process causes them (the game, our ICD, Glide or DirectSound) is not measured.
+  - The next host step is to count our ICD's own per-frame heap and `VirtualAlloc` traffic under Wine.
+
+**The secret.**
+- The probe read `HKCU\Software\Valve\Half-Life\Settings` and recorded its `Key` value. That
+  value is the CD key, vault name `fleet-gamekey-half-life-goty`.
+- Looking for other copies turned up four Dr Watson dumps of `hl.exe` already in the public
+  repo:
+  - `user.dmp` and its labelled copy, in `vcr-kmd/evidence/glidelab/aa_multigame_0930/diag` and
+    `gametune_1001/ut436_renderer/diag`;
+  - committed 2026-09-30 and 2026-10-02;
+  - the key sits in them in ASCII, from the game's memory.
+- `test_no_committed_secrets` never saw them: it compared vault values with text files only.
+- **The fixes** (retro-agent `8da6103e`):
+  - The four dumps are redacted in place.
+  - The vault check also scans all 1.6 GB of tracked binaries, in ASCII and UTF-16 (about 10 s).
+    - Before the redaction it failed on exactly those four files; after it, it passes.
+    - A value with under 4 distinct characters is checked in text only: the Team Arena `q3key` is
+      one digit sixteen times, and seven JPEG quantisation tables matched it.
+  - `v56k_diag.watson_fetch` writes a `*.dmp` ignore rule into every folder it fills.
+  - The probe redacts secret-named registry values before it writes or hashes them.
+- **Git history still holds the key.** Rewriting it is the user's decision.
+- **Rule:** a crash dump of a game process is the game's memory, so treat it like a config file that
+  holds the key. Commit the decoded text, not the dump.
+
 ### 2026-12-23 (10:40) - V5 6000 (clean-room lane, `.124`): the shadow command FIFO's mirror costs 3-14 % on every title, 6-11 times what the simulator budgeted; and `v56k_shots --stack allours` had never put the candidate Glide beside Quake III
 
 - **The P1 gate ran 08:14-09:06** (h5 Glide 094m `f202aa9a`; off, mirror with cap copies (m2), and mirror
