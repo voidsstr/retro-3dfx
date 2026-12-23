@@ -30,6 +30,13 @@ it until a Voodoo card goes back in.
   094k gate, 44 counted since 12-19.
   - Whether ~10 s is DOOM 3's own cost on this box (freeing memory, its config and key writes) or ours is not
     measured. A DOOM 3 exit timed on a non-3dfx box would settle it.
+  - **Likely cause (unproven): `.124` has 255 MB of RAM, and DOOM 3's minimum is 384 MB.** The game's heap is
+    then largely in the page file, and its shutdown frees that heap. Our ICD's part is at the very end of the
+    exit, after the ~10 s: its log runs `wglDeleteContext` (the board close, i.e. the mode restore), then
+    `PROCESS_DETACH`, then Glide's shutdown (the views released). The test is XP's cumulative page-read counter
+    (`Win32_PerfRawData_PerfOS_Memory` `PageReadsPersec`) read before and after a DOOM 3 cell, against a Quake III
+    cell. If DOOM 3 pages during its timedemo too, its 12 fps there is partly the box's RAM. Mesa also keeps a
+    host copy of every texture, so the ICD's own memory use would then cost speed.
   - The bench (master `73092078`) now gives DOOM 3 60 s.
 - **cmdFifo0 was still ON when the views were released at a clean exit.** The stale command FIFO guard (G01)
   turned it off and reset the engine: the same lines a force-killed process leaves.
