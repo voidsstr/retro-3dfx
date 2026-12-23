@@ -14,6 +14,33 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (23:40) - V5 6000 (clean-room lane, `.124`): a CLEAN DOOM 3 exit takes ~10 s after the desktop mode is back, and the stale-FIFO guard resets the engine on clean exits too
+
+**Read from the kernel ring of the ICD 0.1.105 redo's `d3_proof` run** (`vcr-kmd/evidence/perf_1222/icd0105_d3redo/round_doom3_105b/ring_cfg5.txt`, pid 988). It is the one DOOM 3 run of that round given 60 s to close, and it closed without force.
+
+| ring ms | event |
+|---|---|
+| 3,084,031 | the desktop mode is set back (1280x1024x32@85; done in 17 ms) |
+| 3,084,557-620 | gamma ramp loaded, DirectDraw disabled |
+| 3,090,274 | DirectDraw driver queries again (+5.6 s) |
+| 3,093,798 | Glide's views released (+9.8 s): `engine reset (stale command FIFO)`, cmdFifo0 baseSize 1fe -> 0 |
+
+- **Most of DOOM 3's exit happens after it has given the display back.** The driver's part takes milliseconds.
+  This is why the bench's 10 s close allowance forced almost every DOOM 3 run on `.124`: 7 of 7 in the Glide
+  094k gate, 44 counted since 12-19.
+  - Whether ~10 s is DOOM 3's own cost on this box (freeing memory, its config and key writes) or ours is not
+    measured. A DOOM 3 exit timed on a non-3dfx box would settle it.
+  - The bench (master `73092078`) now gives DOOM 3 60 s.
+- **cmdFifo0 was still ON when the views were released at a clean exit.** The stale command FIFO guard (G01)
+  turned it off and reset the engine: the same lines a force-killed process leaves.
+  - So that reset cannot by itself explain the Counter-Strike slowdown after a forced kill (21:15 entry).
+  - Whether our h5 Glide should stop its command FIFO at close, rather than leave it to the guard, is open.
+- **The forced-kill slowdown is not universal across titles.** In the Glide 094k gate, DOOM 3 was force-killed
+  7 times and TSE 4 times. RtCW in the rounds after those kills ran FASTER (102.5-103.7 fps) than in the round
+  before them (100.0-101.1). Only Counter-Strike has shown the effect clearly. The diagnosis step
+  (`perf_1222/icd0105_rtcs`, being built) runs Counter-Strike, a force-killed TSE, Counter-Strike again, and a
+  clean-exit control in a second boot.
+
 ### 2026-12-22 (22:40) - DOOM 3 1.3 reads only the FIRST 16 BYTES of `base\doomkey`, and rewrites the file itself - a key check must compare those 16, never the whole line
 
 **Found by the review of the bench's DOOM 3 key guard, from the library's DOOM3.exe 1.3 (md5 7cd77c22...).**
