@@ -14,6 +14,41 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (19:55) - V5 6000 bench (clean-room lane, `.124`): DOOM 3 lost its CD key, and every later run waited at the menu for its whole 30-minute cell
+
+- **The symptom.** From 17:39, five DOOM 3 runs of the ICD 0.1.105 gate each ended `no-fps-line` after
+  30 minutes. The qconsole log stopped after `--- Common Initialization Complete ---` and the warnings
+  block. It had no `GL_VENDOR` line, which `+gfxInfo` prints as the first start-up command.
+- **Not the driver.**
+  - The GL context was current and the game initialised.
+  - The kernel ring shows a complete Glide open: a mode set, `SLI_AA_REQUEST` result 0, a gamma load.
+  - WINLIST showed the DOOM 3 window in the foreground and no dialog.
+  - The `GET_SLAVE_REGS(0) failed` in the failure dumps is the bench's probe, refused while the game
+    holds the board.
+- **The cause.**
+  - `C:\Games\Doom3\base\doomkey` held an **empty key line** (131 bytes; the library's copy is 134 with
+    an 18-character key).
+  - A retail DOOM 3 1.3 adds no start-up command without a valid key, so the timedemo never started.
+    The menu prints nothing, so the bench saw a running, silent game until `--max-run`.
+  - The previous run (17:34, 12.5 fps) had been force-killed 10 s after WM_CLOSE, as most DOOM 3 runs
+    on this box are.
+  - DOOM 3 writes `doomkey` with `DoomConfig.cfg` whenever an archived cvar changes: after the start-up
+    `+set`s, and after `guid set to ...` at the end of a demo.
+  - The first run after the repair had to make a new GUID, so the config had lost its `com_guid` too.
+  - Which write the kill interrupted is not proven.
+- **How to tell, next time:** the qconsole log ends at the warnings block with no `GL_VENDOR`. Check
+  `base\doomkey`'s key-line length, never its text
+  (`voodoo-cleanroom/vcr-kmd/evidence/perf_1222/icd0105_d3redo/d3key.py check`).
+- **What was done.**
+  - The library's copy was put back by FILECOPY from the share, read back byte for byte, and made
+    read-only for the queue. DOOM 3 now logs `Couldn't write ../base/doomkey.` and plays: 12.5 fps at
+    19:49.
+  - The lost rounds are queued again as `perf_1222/icd0105_d3redo`, which checks the key before and
+    after every round.
+  - Still to do: v56k_bench.py must guard the key itself and end a cell that sits at the menu early.
+    Then clear the attribute, since GAMESYNC cannot overwrite a read-only file.
+- Evidence: `voodoo-cleanroom/vcr-kmd/evidence/perf_1221/icd0105/hang_diag/README.md`.
+
 ### 2026-12-22 (18:30) - Clean-room ICD: `(int)(v + 0.5f)` is not round-to-nearest, and NaN through `(int)` is undefined
 
 - Found by the adversarial review of DOOM 3 NV10 stage 1 (ICD 0.1.107-nv10 candidate, fork
