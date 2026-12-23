@@ -14,6 +14,39 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (01:07) - Voodoo 2 (clean-room lane, `.243`): our Glide 2 packed each vertex colour into one word, while 3dfx's 3.02.02 keeps the fraction. Unpacked, through setup procs of its own, Quake II's frames are 3dfx's bit for bit and 1 % faster, so it is deployed for Quake II
+
+From `voodoo-cleanroom/voodoo2/results/iter1222/` (README, MEASURE.md, apply/APPLY.md).
+- **The fault:** the Glide 2 cvg build (`GLIDE_PACKED_RGB=1` in `Makefile.mingw`) packed R, G, B and A into
+  one 32-bit word before triangle setup. R, G and A lost their fraction and B was rounded by the FPU's
+  rounding mode. 3dfx's pixels keep the fraction: with dither off a pixel shows the integer part, so 47.999
+  is red 5 and 48.001 is 6. The result was a one-step 565 error on vertex-coloured models and particles:
+  `f469ceea` was median 127 px off 3dfx, max 605, in Quake II fixed-clock frames.
+- **The fix:** fork `voodoo2-g3-iter` `e2706dd` (pushed; `voodoo2-g3` stays `eb967c4`) sends the colour as
+  float parameters, with dedicated R,G,B and R,G,B,A setup procs. That is glide2x `cff8df2d`, in
+  `E:\GAMES\Quake2Win9x` since 01:07. The rollback to `f469ceea` is in `apply/APPLY.md`; fleetbook change #404.
+- **Unpacking alone costs speed.** Through the generic per-parameter setup (`593e9493`) Quake II ran 3.7 %
+  slower with sound and 2.8 % renderer only, and the review blocked it. With the dedicated procs:
+
+  | demo1 640x480 | f469ceea (old) | cff8df2d (new) | 3dfx 3.02.02 |
+  |---|---|---|---|
+  | with sound | 25.700 | **26.025 (+1.26 %)** | 26.350 |
+  | renderer only | 29.900 | **30.200 (+1.00 %)** | 30.400 |
+- **Pictures:** 0 px off 3dfx in all 28 Quake II frames. v2iter 3 (21 frames, including points and lines with
+  colours 255.5, 256, 300, -0.5 and -10) and v2dither (6 scenes) match 3dfx exactly. The packed build drew
+  points and lines about 72,000 px wrong per frame, because it clamped on the CPU where 3dfx lets the chip
+  wrap (300 draws as 44). mglx must therefore clamp colours to [0, 255] itself.
+- **x87:** neither 3dfx Glide (2.56.00.0459, 3.03.00.0670) left the control word changed after any call v2iter
+  made, and 3dfx's frames are the same under six control words. There is no 24-bit precision trick to copy.
+  `grHints(GR_HINT_FPUPRECISION)` is untested.
+- **Half-Life's right-edge difference is not our drawing.** A g2rec recording of frames 420-423, replayed
+  through each DLL with v2play, draws 3dfx's picture exactly in `cff8df2d`. Two 3dfx recordings of the same
+  demo use different lightmaps on 237-240 triangles per frame, so the game's own calls vary from run to run.
+  Why runs beside our DLL vary more is open. Half-Life keeps 3dfx's Glide (decision 11).
+- **Found, not fixed:** our `grLfbReadRegion` drops the last column of a read that starts part-way into a
+  128-byte block of the third colour buffer (x 608, width 32 gives 31 px a row). Whole-width reads are fine.
+  A cropped read-back can make a DLL's picture look wrong when only the read is.
+
 ### 2026-12-22 (23:40) - V5 6000 (clean-room lane, `.124`): a CLEAN DOOM 3 exit takes ~10 s after the desktop mode is back, and the stale-FIFO guard resets the engine on clean exits too
 
 **Read from the kernel ring of the ICD 0.1.105 redo's `d3_proof` run** (`vcr-kmd/evidence/perf_1222/icd0105_d3redo/round_doom3_105b/ring_cfg5.txt`, pid 988). It is the one DOOM 3 run of that round given 60 s to close, and it closed without force.
