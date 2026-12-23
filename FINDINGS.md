@@ -14,6 +14,42 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (21:15) - V5 6000 bench (clean-room lane, `.124`): after a game is force-killed, Counter-Strike runs 22-32 % slower for the rest of the boot - a speed cell is only comparable with cells that ran BEFORE any forced kill in that boot
+
+**The same ICD DLL measured Counter-Strike 1.6 (1024x768x32, 4 chips) at two speeds half an hour apart.**
+In the ICD 0.1.105 gate (`voodoo-cleanroom/vcr-kmd/evidence/perf_1221/icd0105/README.md`, "Result"):
+- 0.1.105 ran 130.1 and 130.5 fps at 20:26, after warm-ups of 51, 110, 129 and 130.
+- At 20:35:23 the bench force-killed Serious Sam TSE: it was still running 10 s after WM_CLOSE.
+- 0.1.104 then ran 92.5 to 101.0, climbing run by run.
+- 0.1.105 again ran 88.5 and 93.4, still climbing.
+
+The gate correctly gave **no verdict** (a round that is still warming up decides nothing).
+
+- **The same in earlier gates:**
+  - `perf_1220/ubcolor/gate`: right after five force-killed DOOM 3 runs, CS climbed from 47.6 to 105.0;
+    after four force-killed TSE runs it held about 80.
+  - `perf_1221/icd0104`: CS ran after a clean Quake III round that followed three DOOM 3 kills, and was
+    fast (54, 110, then 133-136).
+- **Not every title:**
+  - Quake III was unchanged after kills (152-157 fps before, 156 after).
+  - DOOM 3 was unchanged.
+  - RtCW ran lower in one gate (95.6-104.3 against 102.9-107.8).
+- **Cause unknown.**
+  - At the kill, the kernel ring holds `engine reset (stale command FIFO)` and `stale command FIFO guard
+    at Glide's unmap: RESET` for the dead process.
+  - The fast and slow runs' game logs differ only in their numbers.
+  - The candidates are kernel-driver state the reset leaves behind, the display mode or refresh, and
+    memory or the file cache. A diagnosis step (CS, a force-killed TSE, CS, with snapshots between) is
+    planned.
+- **What to do until then:**
+  - In a gate, run Counter-Strike (and RtCW) before any title that can be force-killed in that boot, or
+    reboot first.
+  - Treat a cell that follows a forced kill in the same boot as disturbed.
+  - Note that TSE and DOOM 3 are force-killed after most runs, because the bench allows them only 10 s
+    after WM_CLOSE.
+- **It is also a driver-quality question:** a player who kills a hung game would get a slower machine
+  until the next boot.
+
 ### 2026-12-22 (20:10) - Voodoo 2 (clean-room lane, `.243`): the dither fix draws 3dfx's dither in every test scene but is not yet 3dfx's picture in the games - deployed for Quake II anyway
 
 From `voodoo-cleanroom/voodoo2/results/dither1222/` (README "Deploy decision", MEASURE.md).
