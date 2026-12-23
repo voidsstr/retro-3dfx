@@ -14,6 +14,27 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (22:40) - DOOM 3 1.3 reads only the FIRST 16 BYTES of `base\doomkey`, and rewrites the file itself - a key check must compare those 16, never the whole line
+
+**Found by the review of the bench's DOOM 3 key guard, from the library's DOOM3.exe 1.3 (md5 7cd77c22...).**
+- **`ReadCDKey` reads 16 bytes** (`push 0x10` before `f->Read` at 0x451172, then `Copynz(cdkey, buf, 0x11)`).
+  `CDKeysAreValid` (0x451490) accepts them only when all 16 come from `CDKEY_DIGITS` "TWSBJCGD7PA23RLH", case
+  kept.
+- **Whenever an archived cvar changes** (after the command line's `+set`s, and at the end of a demo when a new
+  `com_guid` is set), `WriteCDKey` writes the file back as `Printf("%s%s", cdkey, CDKEY_TEXT)`: the 16
+  characters plus its comment text, with CRLF (130 bytes).
+- **The library's copy holds the 18 characters a person types** (the key and two check characters the engine
+  never reads). So on any box where the file is writable, the first healthy run turns it into DOOM 3's own
+  16-character copy.
+- A check that compares whole lines, or whole files, against the library (as the 2026-12-22 redo step's
+  `d3key.py` did) calls that valid copy a lost key after every run. It "puts it back" each time, and a share
+  outage would refuse a cell whose key was fine.
+- `v56k_bench.py` (master 73092078) judges the 16 bytes the engine reads, by equality with the library's
+  16, and never prints them.
+- **Related:** a retail DOOM 3 with no valid key runs NONE of its start-up commands and sits silently at its
+  menu (19:55 entry). The bench now ends such a run as `doom3-startup-commands-not-run` once its log is quiet,
+  and gives DOOM 3 60 s to exit after WM_CLOSE: 44 runs were forced at 10 s, none at 60 s.
+
 ### 2026-12-22 (21:15) - V5 6000 bench (clean-room lane, `.124`): after a game is force-killed, Counter-Strike runs 22-32 % slower for the rest of the boot - a speed cell is only comparable with cells that ran BEFORE any forced kill in that boot
 
 **The same ICD DLL measured Counter-Strike 1.6 (1024x768x32, 4 chips) at two speeds half an hour apart.**
