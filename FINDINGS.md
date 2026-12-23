@@ -29,8 +29,9 @@ From `voodoo-cleanroom/vcr-kmd/evidence/perf_1222/{glide094l_fifostat,ringcost,s
   was +3 %, so the shadow FIFO goes ahead (P1) with the aliased mirror.
 - **XP refuses write-combined user memory:** `VirtualAlloc` with `PAGE_WRITECOMBINE` (0x404) fails with error
   87 on XP SP3. Uncached user memory works (0x204), and reads from it cost 272 cycles a line against 1.8 cached.
-- **`PREFETCHW` does not help** a ring the CPU writes in order: ahead of the stores it costs more on a warm
-  ring, and on a cold one it gains under 0.03 ms a frame.
+- **`PREFETCHW` does not help** the aliased mirror: issued ahead of the stores it costs 0.06 ms a frame more on a
+  warm ring, and issued in blocks it gains 0.01 ms on a cold one (the plain 1 MB ring gains 0.09 ms, still far
+  over budget).
 
 ### 2026-12-23 (01:07) - Voodoo 2 (clean-room lane, `.243`): our Glide 2 packed each vertex colour into one word, while 3dfx's 3.02.02 keeps the fraction. Unpacked, through setup procs of its own, Quake II's frames are 3dfx's bit for bit and 1 % faster, so it is deployed for Quake II
 
