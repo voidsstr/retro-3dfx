@@ -14,6 +14,39 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (10:40) - V5 6000 (clean-room lane, `.124`): the shadow command FIFO's mirror costs 3-14 % on every title, 6-11 times what the simulator budgeted; and `v56k_shots --stack allours` had never put the candidate Glide beside Quake III
+
+- **The P1 gate ran 08:14-09:06** (h5 Glide 094m `f202aa9a`; off, mirror with cap copies (m2), and mirror
+  drained at every packet (m3), interleaved cell by cell). The mirror lost on every title:
+
+  | title | m2 against off | m3 against off |
+  |---|---|---|
+  | Counter-Strike 1.6 | -10.7 % | -6.4 % |
+  | Quake II x32 | -11.8 % | -5.0 % |
+  | Quake III x16 | -12.2 % | -7.4 % |
+  | Quake III x32 | -5.6 % | -2.6 % |
+  | RtCW x16 | -13.9 % | -6.6 % |
+
+  Every armed run was slower than every off run. Every armed cell closed cleanly, and Quake II's frames were the
+  same in all three arms.
+- **The simulator under-read the cost by 6-11 times.** Its mode-2 bound was -1.1 % (Quake III x16) and -1.9 %
+  (RtCW).
+  - Mode 2 copies 91-97 % of the bytes in 16 KB bursts at the cap, about 48 a RtCW frame. Each burst runs at
+    bus speed with nothing to overlap it, while off, Glide's packing hides part of the transfer [I].
+  - Mode 3, the mirror's copy alone, costs RtCW about 0.7 ms a frame. The design budgeted 0.13-0.3 ms.
+  - **Before more shadow code, re-run the simulator with measured costs.** A per-byte cost and an overlap model
+    taken from the design were not enough.
+- **`v56k_shots.py --stack allours` ran every Quake III capture on system32's Glide.** The mixin staged the pinned
+  DLL, then `Quake3Cleanroom.prepare()` called the base `prepare()`, whose "never a stray copy" rule deleted it,
+  because the capture class did not set `local_glide`. Quake II escaped only because its `prepare()` deletes first
+  and stages after.
+  - The symptom was two arms' frames byte-identical, which reads exactly like "the switch changes nothing".
+  - Fixed in retro-agent `0a5f0cc1`: the classes set `local_glide`, and `prepare()` reads the copy back and
+    refuses to launch on other bytes. Test: `tests/python/test_v56k_shots_allours_glide.py`.
+  - **An A/B whose arms are byte-identical must first prove each arm loaded what it names.**
+- Evidence: retro-agent `voodoo-cleanroom/vcr-kmd/evidence/perf_1223/glide094m_shadow/` (README "Result",
+  `speed.txt`, `sflogs/`).
+
 ### 2026-12-23 (08:50) - V5 6000 (clean-room lane, `.124`): ICD 0.1.106 lost about a quarter of a percent in Quake III 16-bit and TSE, after the 0.1.106-quality build had gained about the same in both; the pictures are identical, and the Quake II loss is gone
 
 - **The gate (A = 0.1.105 `a73eb2b5`, B = 0.1.106 `8b5f1da7`, A B A on one clean cfg 5 boot, 83 of 83 rows on their arm) did NOT pass** on two speed criteria. Quake III 1024x768x16 read 157.3 against 156.9 (-0.25 %, all four pairs below, beyond A's 0.10 fps spread). TSE read 49.42 against 49.28 (-0.27 %, both pairs below).
