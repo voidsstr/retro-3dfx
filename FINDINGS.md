@@ -14,6 +14,17 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (07:00) - V5 6000 (clean-room lane, host + Wine): DOOM 3's NV10 back end, stage 2 - every combiner draw of DOOM 3's demo1 is classified, 81.5 % now go through Glide programs of our own; the design's "P2 within 4 LSB" was false
+
+From `voodoo-cleanroom/vcr-kmd/evidence/perf_1222/icdnv10s2/README.md` (ICD 0.1.107-nv10, fork `retro3dfx-0107-nv10` `7e8a6e2`, opt-in `RETROGL_NV10`). Nothing ran on the Voodoo 5; DOOM 3 1.3 ran under Wine 8 in Docker against a recording Glide.
+- **Unset, it is 0.1.105.** The extension string, the ARB path's recorded Glide stream and `C:\retrogl.log` are byte-identical to 0.1.105's with `RETROGL_NV10` unset.
+- **DOOM 3's `timedemo demo1` on the NV10 path:** 4,330,746 draws under register combiners, 0 unknown, 0 unclassified, 0 soft. P1 912,387, P3/P5 1,706,233, P2 912,387 (107,401 of them in the vertex mode); specular (P4, 799,739 draws) is still drawn by stage 1's zero rule, so there is no specular yet.
+- **The design's accuracy claim for P2 was wrong.** P2 in the default vertex mode is the DOT3 pass 0.1.105 already ships, bit for bit: under 10 LSB of GL where the ratio fits, and 2z (up to 191 LSB, 255 under a flat term of 32) where it clamps. Both regions are now asserted; how often DOOM 3's real lights reach the clamp was not measured.
+- **The real game does things the design did not assume:** the translucent list uses `GL_LEQUAL`; P4's unit-1 array is 16 bytes a vertex under a GL stride of 0 or 16; P1 blends `ONE,ZERO`; 44 % of P2 draws use a packed 8-byte st array; the alpha test is off; 70 draws split above 3000 indices.
+- **Two identical runs differ by about 1,000 draws** in their whole-run totals (4,330,746 against 4,331,768), cause unknown. Checks on a live trace must hold within a run, never to an exact whole-run count.
+- **A stage's checker must move with the stage.** The trace checker written for stage 2 failed every one of stage 3's program draws (257,665 failures on the final DLL) until it was taught the new acts; the stage 1 and 2 Wine gates fail by design on a stage 3 DLL.
+- Found on the way, for other tracks: the ICD refuses any bordered texture image (`fxddtex.c` `fxIsTexSupported`, `Border > 0`), and our Glide 3 recorder's generated `grGet` fills only `params[0]`.
+
 ### 2026-12-23 (03:40) - V5 6000 (clean-room lane, `.124`): the "stalled" RtCW runs that kept ICD 0.1.105's RtCW verdict open were frame windows read from the wrong load; 0.1.105 passes RtCW (+0.25 %), and Counter-Strike needs about eight runs after a boot to reach full speed
 
 From `voodoo-cleanroom/vcr-kmd/evidence/perf_1222/icd0105_rtcs/` (ran 01:58-03:11) and its re-read.
