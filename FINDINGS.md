@@ -14,6 +14,38 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-22 (20:10) - Voodoo 2 (clean-room lane, `.243`): the dither fix draws 3dfx's dither in every test scene but is not yet 3dfx's picture in the games - deployed for Quake II anyway
+
+From `voodoo-cleanroom/voodoo2/results/dither1222/` (README "Deploy decision", MEASURE.md).
+- **3dfx's 3.02.02 Glide does what `grDitherMode` asks; ours answered 2x2 to everything.**
+  - Measured black-box with our `tools/v2dither`: `GR_DITHER_4x4` draws 4x4 with alpha-blend
+    dither subtraction, `GR_DITHER_2x2` draws 2x2 without it, `DISABLE` draws none, and
+    `grSstWinOpen` asks for 4x4.
+  - Ours read "`SSTH3_ALPHADITHERMODE` unset" (Glide 2) and "`FX_GLIDE_NO_DITHER_SUB` unset" (Glide 3) as
+    "no subtraction, 2x2": 106,890 of 307,200 px differed wherever a game kept 4x4, which Quake II and
+    Half-Life both do.
+  - Fork `eb967c4` (now `voodoo2-g3`) draws 3dfx's frame in every pixel of all six scenes, Glide 2 and 3.
+    The variables stay overrides with their old meanings.
+- **A matching test scene is not a matching game.**
+  - In Quake II (fixed frame clock), the fix cuts the pixels more than 8 off 3dfx's from median
+    15,313 to 127 (max 605). It is no slower: 25.525 against 25.625 fps with sound, 29.80 against 29.90
+    renderer only.
+  - It still misses the lane's bar (median 0, at most 11), which 3dfx's two runs meet in all 32 frames.
+    What is left is not dither: one 565 step, almost always down in red and green, on vertex-coloured
+    models and particles only. The cause is unknown.
+- **"The glows are fixed" was true for two crops.** In the f360/f420 crops the candidate equals 3dfx to
+  3dfx's own noise. A tile census over 24 Half-Life frames found three other lights where only the
+  candidate departs (up to 66 px, gaps up to 32, darker in red). Judge a picture fix on whole frames,
+  never only on the crop that motivated it.
+- **Deployed for Quake II at 20:07, by the coordinator, over a failed gate.**
+  - The workflow's gate 4 ("within the bar where the old default was not") failed, and the build it
+    would replace misses the same bar by far more.
+  - `f469ceea` replaced `79b8644c` (read back), and a smoke run played demo1 at 25.5 fps on our Glide.
+  - Half-Life keeps 3dfx's Glide (decision 11).
+- **A test that checks OLD code must pin the old commit as a literal.** `test_voodoo2_dither.py` read the
+  pre-fix decision at `fork_source_support.V2_PIN`, which moves when a newer fork is adopted. It now
+  reads `OLD_REF` (`9b594e6`).
+
 ### 2026-12-22 (19:55) - V5 6000 bench (clean-room lane, `.124`): DOOM 3 lost its CD key, and every later run waited at the menu for its whole 30-minute cell
 
 - **The symptom.** From 17:39, five DOOM 3 runs of the ICD 0.1.105 gate each ended `no-fps-line` after
