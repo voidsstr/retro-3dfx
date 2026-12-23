@@ -14,6 +14,26 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (16:20) - V5 6000 (clean-room lane, `.124`, `vcr-kmd` D3D HAL): a 4,096-slot surface handle table drew Counter-Strike: Source's de_dust2 untextured; the table now grows and the map draws
+
+From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/css_v5/` (README "In game") and `include/vcr_htab.h`.
+
+- **The symptom looked like a texture-format bug and was a capacity bug.** The match loaded, the bots played and the
+  server shut down cleanly; only the picture was wrong: the world, the models and every glyph in flat colour.
+- **Cause.** The HAL names every surface the runtime creates, each mip level separately, in a fixed
+  4,096-slot table. de_dust2 names 6,116 at peak. After the table filled, every texture named later resolved to
+  nothing (16,215 refusal lines in the last 35 s of the ring: 134 handles at 470 a second).
+- **Fix** (G42): 4,096 static slots growing from session pool to 65,536, Knuth Algorithm R deletion,
+  shrink back when a big session ends, refuse and log only when it cannot grow; a destroyed texture also leaves
+  every context (its `prepare()` flush had written into the freed surface).
+- **Proof.** Reviewed (two lenses: exhaustive state search of small tables, a 153.6M-op ASan/UBSan differential
+  fuzz, 34 planted bugs), deployed with `deploy_box.py`, same match re-run: textured, grew to 8,192 then 16,384,
+  every name given back at exit.
+- **Do not expect speed from it.** Run 5 and run 7 both cost about 6.2 us of HAL time per triangle; the frame is
+  the HAL's uncached register writes (G47's command FIFO is the lever) plus Source's software T&L on the Athlon.
+- **Still open:** four 16:1 DXT5 textures are refused (the TMU stops at 8:1; the HAL already reports
+  `MaxTextureAspectRatio = 8`).
+
 ### 2026-12-23 (11:45) - V5 6000 (clean-room lane, `.124`): Counter-Strike's slow runs wait on the disk (pages read in, r = -0.95), not on the CPU clock or the ICD; and the Half-Life CD key had been committed inside four Dr Watson dumps
 
 From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/cswarm/` (README "Result", `cswsum.txt`).
