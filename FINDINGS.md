@@ -14,6 +14,30 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (03:40) - V5 6000 (clean-room lane, `.124`): the "stalled" RtCW runs that kept ICD 0.1.105's RtCW verdict open were frame windows read from the wrong load; 0.1.105 passes RtCW (+0.25 %), and Counter-Strike needs about eight runs after a boot to reach full speed
+
+From `voodoo-cleanroom/vcr-kmd/evidence/perf_1222/icd0105_rtcs/` (ran 01:58-03:11) and its re-read.
+- **RtCW's demo body is read from the ICD's per-frame records after the map load.** The finder
+  (`perf_1221/rtmodes`) takes the load to be the last frame before 300 over 250 ms that is followed by
+  one under 1 ms. In 4 of the 31 RtCW records on file the frame after the load took 40-86 ms, so the
+  finder returned an earlier load near frame 12 and the "demo body" held the loading screen: 41-46 fps
+  for runs the game timed at 94-103 fps. The 0.1.105 gate called its one such run a stall and gave
+  RtCW NO VERDICT; the re-run had two more.
+- **The check that catches it is the game's own clock.** The game prints its 421 frames and its fps;
+  the window's 421 frames take that time within 1.6-7.7 % in the 27 right windows (it also takes in the
+  frame after the demo ends, 61-179 ms), and 123-131 % too long in the 4 wrong ones. `gatesum.py`
+  (`RT_ALIGN_MAX`) now requires 15 % and otherwise takes the longest load-sized frame whose window
+  lines up and whose body holds no load-sized frame. Re-read, it moves exactly those four records: the
+  gate's `rt16_o4` reads 106.00 fps, not 45.97, and 0.1.105 passes RtCW, +0.25 % (+0.11 % in the re-run).
+  0.1.105 now passes 15 of its 16 criteria.
+- **Counter-Strike 1.6 on `.124` starts slow after every boot.** After each of the re-run's three
+  safe-reboots, with no other game and no forced kill before it, CS ran 43, 56, 60, 61, 70, 80, 87 fps
+  and reached 127-130 only around its eighth run. After one Serious Sam TSE run that closed by itself,
+  it took three runs (63, 108, 133). The release gate's "22-32 % slower after a forced kill" (H16) is
+  the same range, so it may be this warm-up; the re-run forced no kill (TSE closed inside its 10 s both
+  times), so that is not settled. The cause of the warm-up is not known. A CS verdict needs rounds that
+  are warm, or arms interleaved run by run.
+
 ### 2026-12-23 (02:50) - Voodoo 2 (clean-room lane, host only): an LFB unlock turns the CMDFIFO bit back on, so `fbiInit7` cannot tell DIRECT mode apart; mglx's transport records the mode instead
 
 From mglx WP8 (fork `voodoo2-g3-xport` `9d82302`, `tests/python/test_voodoo2_cmd_transport.py`).
