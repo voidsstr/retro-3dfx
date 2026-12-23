@@ -14,6 +14,25 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (02:50) - Voodoo 2 (clean-room lane, host only): an LFB unlock turns the CMDFIFO bit back on, so `fbiInit7` cannot tell DIRECT mode apart; mglx's transport records the mode instead
+
+From mglx WP8 (fork `voodoo2-g3-xport` `9d82302`, `tests/python/test_voodoo2_cmd_transport.py`).
+- **`SSTV2_CMDFIFO_DIRECT` programs `fbiInit7` without bit 9** (0x100: the command FIFO runs from the
+  internal FIFOs, spec 5.59), and `SSTV2_CMDFIFO_NOHOLES` sets bit 10 (0x700). Hole counting, which a
+  packet written header-last needs, exists only for a command FIFO held in memory (0x300, spec 11.3.1.2).
+- **`sst1InitLfbUnlockDirect` sets bit 9 again, whatever the mode.** After one LFB lock under DIRECT the
+  chip reads 0x300, so a transport that read `fbiInit7` back would offer header-last packets to a FIFO
+  that cannot take them. Measured over the fork's own init code on the host (none/DIRECT/NOHOLES/both,
+  through open, LFB lock, unlock and close).
+- So the init code now records the mode it last wrote, per board, at every `fbiInit7` write except the
+  two LFB toggles, and `fxV2XGetTransport` refuses unless that record is exactly 0x300. A test fails if a
+  new `fbiInit7` write is not recorded. Nothing here has run on silicon: refusing DIRECT rests on the
+  spec, and costs only mglx's packet path, which then sends through Glide.
+- **The packed-colour paths of every pre-`3184842` cvg glide2x take green and blue from red** in
+  `grDrawPolygonVertexList`, `grDrawPoint`, `grDrawLine` and the C triangle setup (RGBA_COMP, found with
+  the fork's own C path as a packet oracle). The build `.243` runs since 2026-12-23 01:07 (`cff8df2d`) sends
+  colour unpacked, so those paths are not compiled into it.
+
 ### 2026-12-23 (02:10) - V5 6000 (clean-room lane, `.124`): measured, a shadow command FIFO would make RtCW about 14 % faster, but only with a 64 KB mirror mapped 16 times; XP gives user mode no write-combined memory
 
 From `voodoo-cleanroom/vcr-kmd/evidence/perf_1222/{glide094l_fifostat,ringcost,shadowsim}/`.
