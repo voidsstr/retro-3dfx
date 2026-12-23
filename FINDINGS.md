@@ -14,6 +14,14 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (08:50) - V5 6000 (clean-room lane, `.124`): ICD 0.1.106 lost about a quarter of a percent in Quake III 16-bit and TSE, after the 0.1.106-quality build had gained about the same in both; the pictures are identical, and the Quake II loss is gone
+
+- **The gate (A = 0.1.105 `a73eb2b5`, B = 0.1.106 `8b5f1da7`, A B A on one clean cfg 5 boot, 83 of 83 rows on their arm) did NOT pass** on two speed criteria. Quake III 1024x768x16 read 157.3 against 156.9 (-0.25 %, all four pairs below, beyond A's 0.10 fps spread). TSE read 49.42 against 49.28 (-0.27 %, both pairs below).
+- **The rest passes:** Quake II +0.10 % (the -0.45 % the 0.1.106-quality build lost against 0.1.104 is gone), Quake III 32-bit +0.08 %, RtCW +1.32 %, DOOM 3 -0.03 %. Every frame triple is 0 px B-specific, and the forced-LOD-bias control sees the change it should (9,747 px).
+- **The sign flipped between two builds of nearly the same code.** The 0.1.106-quality build read +0.27 % (Quake III 16-bit) and +0.30 % (TSE) against 0.1.104. 0.1.106 = 0.1.105 + those fixes + a flag test, and it reads -0.25 / -0.27 % against 0.1.105. [I] Shifts this small that change sign fit where the linker happens to place hot code and data, not added work. Not measured. A profile-guided + link-time optimized build of the same source would place the hot code from measured counts. That is being built (`perf_1223/icd0106pgo`), and its gate is the test.
+- **Counter-Strike's second A round was slow again:** 99.3 and 100.3 fps after B's round, against 129.7 and 131.0 before it, with 168-169 MB available against 174-175. The gate's rule gives CS no verdict either way here. The probe step `perf_1223/cswarm` is being written to find the cause.
+- Evidence: `voodoo-cleanroom/vcr-kmd/evidence/perf_1223/icd0106/` (README "Result", `g106sum.txt`; the kernel rings committed as `.xz`).
+
 ### 2026-12-23 (08:20) - Voodoo 2 (clean-room lane, `.243`): our MiniGL's packet emitter alone costs 51 % of a Quake II frame on the P166, more than the plan gave all of mglx; the `TIMER9X` window was the agent's own console; a safe-reboot left `.243` dark again
 
 - **pkttime ran on the P54C and passed its check** (0 words differing, nonce and recording md5 in both reports). Per vertex, warm, fastest of 5: mglx's emitter as built takes 762 clocks for the unpacked colour our deployed Glide 2 sends and 589 for packed. Times Quake II's packet mix (from Wine), that is 2.83M clocks a frame, **51.4 % of the 30.2 fps frame**; first runs (cold input) cost 21-29 % more. No FIFO bus time is included; it would add 1.1-5.1 %.
