@@ -14,6 +14,33 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (06:10) - V5 6000 (clean-room lane, host, Wine and Docker only): DOOM 3's NV10 stage S5 (P4 in the ratio mode) - Mesa re-installs its driver hooks at every make-current, and a 64x64 lobe table blurs a 10-degree highlight by 13 LSB
+
+From `retro-agent` `489fd679` (fork `retro3dfx-gl` `retro3dfx-0108-nv10s5` `30e2152`, pushed; DLL `f4cc1a6b`, archived; `voodoo-cleanroom/vcr-kmd/evidence/perf_1223/icdnv10s5/README.md`). **NOT RUN ON SILICON.**
+
+- **A hook installed once is lost at the next make-current.** S5 wraps six `ctx->Driver` entries (TexImage2D,
+  TexSubImage2D, the two compressed variants, DeleteTexture, Clear) to track which maps are paletted. Our
+  `fxSetupDDPointers` writes every Driver entry at each make-current, so the wrappers vanished after DOOM 3's first
+  context switch and the ratio mode read stale map state. Unit tests could not see it; the Wine run did (the first
+  build, `0ea633ca`, fails exactly those cases). Fix: `fxSetupDDPointers` ends with `if (fxMesa->nvr)
+  fxnvRatioHooks(ctx);` (`5f1b383`). **Any ICD feature that wraps a Driver hook must re-install it there.**
+- **A lobe table must resolve the lobe's peak, not just its extent.** The effective lobe's four classes (medians
+  10/20/30/40 degrees) were 64x64 ALPHA_8 tables over [-tan 80, tan 80]^2: about a 10-degree texel at the axis, so
+  the bilinear read at a highlight's centre averages four texels 7.1 degrees off it. Class 0 read 13.45 LSB low at
+  its peak and class 1 6.22, and those two classes carry 92 % of DOOM 3 demo1's effective-lobe draws (337,025 +
+  323,826 of 717,854). Nothing saw it: the end-to-end test ran class 1 only, against a table built the same way,
+  and none of its H samples came within 5 degrees of the axis. Now 256x256 over a per-class half-width R_c =
+  tan(min(theta_c + 3, 80)) with k = 1/(2 R_c): every peak within 0.53 LSB (128x128 is not enough: 0.80/0.92 LSB).
+  TMU0 holds 64 KB a class. The oracle `nvspec_model.py` still builds 64x64 (README Deviation 11).
+- **A cull's safety margin needs a test that models the real cube.** The F = 0 cull's test used a continuous cube,
+  so a 1-degree margin passed every behavioural check and died only on pinned constants. A model of DOOM 3's 32x32
+  normalisation cube as GL reads it (face select, bilinear, edge clamp, 8-bit texels rounded and truncated) finds a
+  1-degree margin culling 530 lit pairs and 1.25 degrees 82; 1.3 degrees and up culls none. The shipped 2 degrees
+  stands, and `the_cull_against_doom3s_cube` now kills the unsafe margins.
+- **Live (DOOM 3 1.3.1 demo1 under Wine):** 26,483 of 799,684 P4 calls culled (3.3 %; the design guessed 10-30 %),
+  5.1 % of P4 render starts take the ratio, 94.5 % the effective lobe (92.4 % because H spreads over 10 degrees
+  within the call). What it costs and how it looks on the V5 6000 is S6's to measure.
+
 ### 2026-12-24 (02:40) - Voodoo 2 (clean-room lane, host-only): our `grLfbReadRegion` lost the last pixel of a third-buffer region that ends in a group's second half - one term in 3dfx's source; and a V2 rebuild's md5 depends on the checkout's path
 
 From `retro-agent` `1649eb0f` + `25830b52` (fork `voodoo2-g3-lfbread` `efde34c`, `tests/python/test_voodoo2_lfbread.py`, `voodoo-cleanroom/voodoo2/tools/pe_rebase_cmp.py`, `voodoo2/results/lfbread1224/`). Host-only: `.243` has been off since 00:33.
