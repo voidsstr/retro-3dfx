@@ -14,6 +14,14 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (15:00) - V5 6000 (clean-room lane, host + Wine + Docker only): ICD 0.1.108-int (0.1.106 + NV10 S5) and lever D, call deferral - a deferring driver must flush its held calls at glFlush, and an evidence folder under a `build/`-ignoring tree loses its build logs
+
+From `retro-agent` `cefe61ef` (`voodoo-cleanroom/vcr-kmd/evidence/perf_1224/icd0108/README.md`; steps `perf_1224/defer124/`, NOT armed). Forks pushed: `retro3dfx-0108-int` `15a6742` (DLL `2a627af5`), `retro3dfx-0108-defer` `736d51c` (DLL `171734cf`). NOT run on silicon.
+
+- **0.1.108-int is the two lines' one candidate.** Merging 0.1.106 (`88d45a2`) into NV10 S5 (`30e2152`) had one conflict, the build tag. A rebuild of S5's commit equals S5's DLL once PE time stamps are zeroed (6 raw bytes differ), which is what lets the merge be judged by Wine records: unset, every 0.1.106 arm records exactly what 0.1.106 does; with RETROGL_NV10 set, all 42 arms record what S5 does, and DOOM 3 1.3.1 demo1 passes S5's trace checker [V].
+- **Lever D** (`RETROGL_DEFER=<bytes>`, off unless set; the rtlevers contract's 940) holds the tail of a long GR_TRIANGLES list so the next call can merge with it. Unset, the Glide stream is 0.1.108-int's byte for byte [V, true driver over a recording Glide, 31 sequences x 15 configs]. Model gain RtCW +1.6 to +2.5 %, Quake III +0.7 to +1.2 % [I, untested].
+- **The review's catches.** (1) `ctx->Driver.Flush` was NULL, so `glFlush` returned with calls still held - harmless in a game that swaps, wrong for any front-buffer or readback client; now `fxDDFlush` flushes them [V harness; no Wine probe holds calls at a glFlush]. (2) `voodoo-cleanroom/.gitignore`'s `build/` line silently ignored the evidence's `logs/build/` folders, so the committed MD5SUMS failed on a fresh checkout; the folder's `.gitignore` re-includes `build/`. (3) Five of the reviewer's driver mutants passed every original sequence: the full-store, compaction and drain paths were never exercised; three sequences and six mutants were added (13 caught).
+
 ### 2026-12-24 (14:30) - V5 6000 (clean-room lane, host only): Direct3D G49 part B - indexed triangle lists autostripped onto the setup unit, and a continued triangle must hand the setup unit its tied-y vertices in the same slot order as a START
 
 From `retro-agent` `077100ab` + `74720f36` (vcr-kmd, `Diag\D3DFastSetup` bit 3 = 0x08, DEFAULT OFF; `voodoo-cleanroom/vcr-kmd/evidence/g49b_1224/README.md`). Host only: NOT run on the 86Box bed or on silicon. Build archived in `~/.retro-fleet/v5-builds/g49b_1224/` (vcrdd `e6f7cc79`).
