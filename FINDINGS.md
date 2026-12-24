@@ -14,6 +14,14 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (17:50) - Our Glide 3 recorder's grGet answered only params[0]: a multi-int query read stack garbage
+
+Clean-room lane, evidence tools (`voodoo-cleanroom/tools/glide3rec_gen.py`, `glide3pal_gen.py`), retro-agent `663477ca`; host only.
+
+- The generated `grGet` wrote `params[0]` and returned 4 for every query. The ICD's `GR_VIEWPORT` query (16 bytes) therefore took three ints of its own stack as the screen size; NV10 stage 2 found it, and every NV10 Wine harness patched its own copy of the recorder [V].
+- Now the six multi-int queries are answered in full as h5 Glide's `diget.c` does (BITS_RGBA 5 6 5 0, FIFO_FULLNESS idle, VIDEO_POSITION 0 0, VIEWPORT 0 0 640 480, WDEPTH 0..0xffff, ZDEPTH 0xffff..0); a buffer too small gets nothing and 0 [V `test_glide3rec_grget.py`, which also runs the generator at `8bfac7bf` and sees the garbage].
+- Lesson: a fake driver's query stub must fill every output its real counterpart fills - an unwritten out-parameter is not a zero, it is whatever the caller's stack held. The harnesses' string patch keys on the stub's first lines, so the fix went after the switch to leave that prefix intact [V].
+
 ### 2026-12-24 (17:04) - The shadow FIFO's P2 trickle, after two reviews: a trickle copy ends mid-line, so the sync drain's fence is its only flush, and nothing had tested it; and a P3 decision must read the ABBA pairs, not the off arm
 
 Clean-room lane, OUR h5 Glide 094n `6d23793`, fork branch `retro3dfx-094n-trickle`, C DLL `415b3dda`; retro-agent `098e62fa`..`3acdbe2b`, step `vcr-kmd/evidence/perf_1224/glide094n_p2/` UNARMED; host only, NOT on silicon.
