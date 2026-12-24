@@ -14,6 +14,22 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (12:35) - V5 6000 (clean-room lane, host only): the shadow FIFO re-calibrated on P1's measured arms predicts RtCW P3 +11.4 % (GO by §7.4) but is NOT ROBUST - P1 cannot tell whether mode 3's per-packet cost is the fence or the copy call, and P2's RtCW cell is the cheapest measurement that can
+
+From `retro-agent` `69df58a1` (the review's fixes, on `752cc25c`; on master as `9249b9c4`; `voodoo-cleanroom/vcr-kmd/evidence/perf_1224/shadowsim2/README.md`). Host only: no box, VM or share was touched; the Glide fork was read at `7b4d28e` and is unchanged.
+
+- **"6-11 times the simulator" was a comparison error for mode 2 and a missing term for mode 3.** P1 compared its arms with P0's P2 row, not with its own modes. Replayed as built, P0's own terms give 86-93 % of mode 2's cost: mode 2 never trickles, and its cap copy waits out 2.6 ms of bus a RtCW frame. Mode 3 drains and fences (a locked `xchg`) at every packet end, about 2,900 times a RtCW frame, and P0 had no cost for a fence [V].
+- **Two fitted terms reproduce all four traced P1 cells within 1 point:** cb, 0.583 cycles a byte through the mirror, and mode 3's per-packet cost. The central calibration removes the session's measured stall and has a fence that waits until the bus has drained to 125 B. It predicts RtCW P3 sparse, aliased, at +11.4 %: GO by §7.4's no-marks rule [V replay; I reading]. The plain mirror is NO-GO under every calibration.
+- **NOT ROBUST.** Mode 3 pays one copy call and one fence per packet, so P1 measures only their sum. P2 pays the call at every trickle copy (about 2,600 a RtCW frame) and fences about 7 times a frame. With TODAY's modelled stall removed, a fixed ~600 cycles a packet fits both titles. Put in the fence, RtCW P3 is +9.0 % (GO); put in the copy call, it is +1.3 to +2.6 % (NO-GO, five calibrations within the tolerance). The 29 of 41 calibrations within 1 point span +1.3 to +11.8 % [V]. Nothing read (`h5sfCopy` is plain volatile stores) or measured (ringcost, about 12 cycles a call) supplies a 550-675-cycle call, so the central calibration stays on physics, not on fit [I].
+- **Next:**
+  - Build P2 as §9.2's measurement step, its trickle ending on packet boundaries (§5.3); being built since 12:15 on fork branch `retro3dfx-094n-trickle` (host only). Decide P3's code on its RtCW cell: +5.9 % predicted centrally, against +0.6 to +1.2 % for the five NO-GO calibrations, well beyond RtCW's ~1 % run spread.
+  - Two other measurements would also settle it: mode 3 without its fence (+0.2 % against -6.0 to -7.0 %), or a microbench of the copy call and the locked `xchg` into the card's write-combined FIFO.
+  - RtCW's mode-3 runs rose 4.6 % in time order, so give the next gate more runs or warm-ups [V runs; I advice].
+- **Method lessons from the review:**
+  - A calibration whose two titles need different per-packet costs (835 / 540 cycles) does not fit as a mean. Judge every calibration by one within-tolerance rule; never label the inconvenient one EXTREME.
+  - A joint split solved across two titles can have no root. NO ROOT is outside, not "close".
+  - Four planted faults in the decision rules survived the first test file. A green test file had not pinned the rules the decision rests on.
+
 ### 2026-12-24 (08:30) - V5 6000 (clean-room lane, host only): Direct3D G49 part A - strips and fans continue on the setup unit, and a FIFO stall the guard recovers must still cost one triangle
 
 From `retro-agent` `a7fc9a64` (the review's fix `25ef03f7`; on master as `995ff447`) (vcr-kmd, `Diag\D3DFastSetup` bit 2 = 0x04, DEFAULT OFF - an absent value is still 0x11; `voodoo-cleanroom/vcr-kmd/evidence/g49a_1224/`; build archived in `~/.retro-fleet/v5-builds/g49a_1224/`, `vcrdd.dll` `d4395251`, `vcrmp.sys` `d5a67699`). **Not run on the 86Box bed or on silicon.**
