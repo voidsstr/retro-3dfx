@@ -14,6 +14,19 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (17:04) - The shadow FIFO's P2 trickle, after two reviews: a trickle copy ends mid-line, so the sync drain's fence is its only flush, and nothing had tested it; and a P3 decision must read the ABBA pairs, not the off arm
+
+Clean-room lane, OUR h5 Glide 094n `6d23793`, fork branch `retro3dfx-094n-trickle`, C DLL `415b3dda`; retro-agent `098e62fa`..`3acdbe2b`, step `vcr-kmd/evidence/perf_1224/glide094n_p2/` UNARMED; host only, NOT on silicon.
+
+- The budget is min(slice, L - outstanding, backlog) in whole lines, and the copy ends on the last packet end inside it (a ring of room-check offsets). A packet larger than the slice therefore waits for the cap or a sync point [V].
+- Copies end mid-line, so their write-combining tail is flushed only by the fence every sync drain ends with (`h5sfDrainAll`). The harness only checked that every dword was stored; removing that fence passed every configuration in every mode [V]. Check (4) now requires the fence.
+- The harness also had no liveness check. A trickle that waited until the model was empty, or kept packet ends 4 lines apart, still passed every configuration [V]. Check (17) now compares each room check with the policy by the reference clock.
+- The step's first judge fed the off arm's range into the world decision: noisy pairs under a steady off arm read CENTRAL [V]. It now uses the pairs' 95 % interval.
+- Its 10-point split tolerance was ~30x what P1's mode-2 logs show (0.3 points) [V data]. It is now the calibrations' range ± 2 points.
+- The predictions charged a 34.9-cycle copy call. 094n's path is two calls, two rdtsc and the ring's loops; at +100..+300 cycles a copy, RtCW's central prediction falls to +4.7..+3.8 % [V run; I for the cost]. So a +4 % cell is the central world, not a shortfall. The log line now carries the copies' own cycles, a direct reading of that cost.
+- Harness lesson: a reference model in doubles checking a fixed-point model must not reset its error bound when only one of the two clamps; bound the drift per back-to-back copy instead [V].
+- Step lesson: never mutation-test an unarmed step's READY check by running its unarmed test. With the check removed, the script really runs. It stopped only because its new first step, the host-side hold, found another job's hold on `.124` [V].
+
 ### 2026-12-24 (16:30) - Voodoo 2 (`.243` lane, host only): FX_GLIDE_SWAPINTERVAL works in both Glide 2 builds, so GLQuake can be run with vsync off as the published P166 60.5 fps target was
 
 From `retro-agent` `1821cdda` (`scripts/benchmarks/glquake_win9x_bench.py --env`, plan `voodoo-cleanroom/voodoo2/plans/glq_nosound_1224.sh`). NOT run on `.243` yet.
