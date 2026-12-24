@@ -14,6 +14,56 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (02:40) - Voodoo 2 (clean-room lane, host-only): our `grLfbReadRegion` lost the last pixel of a third-buffer region that ends in a group's second half - one term in 3dfx's source; and a V2 rebuild's md5 depends on the checkout's path
+
+From `retro-agent` `1649eb0f` + `25830b52` (fork `voodoo2-g3-lfbread` `efde34c`, `tests/python/test_voodoo2_lfbread.py`, `voodoo-cleanroom/voodoo2/tools/pe_rebase_cmp.py`, `voodoo2/results/lfbread1224/`). Host-only: `.243` has been off since 00:33.
+
+- **The cause.** With three colour buffers the Voodoo 2 hands back the third one with each 128-byte group's two
+  32-pixel tiles swapped, and `glfb.c`'s `swapP` path swaps them back. Its leading-slop step ended the group's
+  second tile at `end - kTileSize - sizeof(FxU16)`, two bytes short. So a region starting part-way into a group and
+  ending in its second half lost its last pixel a row: x 608 width 32 got 31, which is what `.243` showed on 12-23
+  (column 639 wrong in 13,279 reads). It is in BOTH cvg trees (Glide 2 and Glide 3). 3dfx's shipped 3.02.02
+  returns all 32, so their binary does not match the GPL source here.
+- **Checked on the host, with no hardware.** The fork's own loop is sliced out of `glfb.c` and compiled over a
+  tile-swapped frame buffer. The buffers are mapped below 4 GB (`MAP_32BIT`), because the loop casts pointers to
+  `FxU32` and the host has no 32-bit libgcc. Every (x, width) of a 1024-pixel row was read:
+  - the deployed `e2706dd` gets 48,640 of 1,049,600 wrong, each by its last column alone;
+  - `efde34c` gets all of them right.
+  The harness reproduced `.243`'s defect before it was trusted about the fix.
+- **A V2 rebuild's md5 is not evidence about its code.** `build-v2.sh` links with `--enable-auto-image-base`
+  inside the fork tree, and ld hashes that path into the image base. `e2706dd` rebuilt in a new worktree gave
+  `bbb0a00f`, not the deployed `cff8df2d`: the same sizes and section layout, at another base.
+  - Moved to `cff8df2d`'s base by applying its own `.reloc` table (3,436 HIGHLOW entries), the rebuild IS
+    `cff8df2d` byte for byte.
+  - The fix moved the same way (`dc305adb`) differs from the deployed DLL at `0xad2d` (`be` -> `c0`, the
+    displacement -66 -> -64) and in the PE checksum, and nowhere else.
+- **pefile is fine for that check, as long as the moved image is not saved with `write()`.**
+  `relocate_image()` fixes the bytes correctly, but it also adds the delta to each parsed import entry, and
+  `write()` stores those in the import table. On the test's two DLLs (pefile 2024.8.26), `pe.__data__`
+  after `relocate_image()` matched the reference outside ImageBase and CheckSum, while the image saved with
+  `write()` differed in 84 bytes, all in `.idata`. `voodoo-cleanroom/tools/glide_dll_check.py` compares
+  `__data__` and is sound; `pe_rebase_cmp.py` applies the `.reloc` entries itself, so its `--write` output
+  is clean too.
+
+### 2026-12-24 (01:50) - V5 bench tooling (clean-room lane): driver-bench recorded every current ICD build as "unknown", and the V5 bench renamed ANY 1,310,720-byte Glide DLL beside a game
+
+From `retro-agent` `9902386b` (`.claude/skills/driver-bench/run_bench.py`, `benchmarks/ingest.py`, `scripts/benchmarks/v56k_bench.py`; tests `test_bench_version_parse.py`, `test_v56k_bench.py`). Host-only.
+
+- **The version tag moved and the parsers did not follow.** Since ICD 0.1.83 the tag is
+  `[voodoo-cleanroom 0.1.N]` in GL_VERSION, because id Tech 3 and Torque reset their graphics whenever GL_RENDERER
+  changes. driver-bench and `ingest.py` read only `[retro3dfx X]` from GL_RENDERER, so every current build was
+  recorded as `unknown` / `unversioned`. Both now read GL_VERSION first and accept either tag (`[retro3dfx X]` is
+  still the vintage SGL ICD's tag).
+- **The game-local Glide guard acted by size.**
+  - The nGlide move-aside renamed any 1,310,720-byte `glide2x`/`glide3x.dll` beside a game to `.v56kbak` on the
+    box. The run then measured system32's Glide and said nothing. It also missed nGlide's 1,331,200-byte
+    `glide3x.dll`. Now only nGlide 2.61's md5s are moved; a same-size file with another md5 is left in place and
+    the title is refused.
+  - The refusal of the 989,027-byte open `glide3x_h5.dll`, which freezes the board, stays keyed on SIZE on
+    purpose. Two builds of that size with different md5s are on record (`1f1473bd`, `b97ea5f9`), so an md5 key
+    would let a rebuild of the broken source through. The refusal now names the md5.
+  - `--allow-open-glide` was accepted and never read. It now works.
+
 ### 2026-12-23 (22:40) - V5 6000 (clean-room lane, `vcr-kmd` D3D HAL): a DP2 stream that ends inside an IMM command's alignment pad was walked as if it went on; a 14-byte stream drew 100 triangles from the bytes after it
 
 From `retro-agent` `b445368a` (`vcr-kmd/display/vcrdd_d3d.c` `walk()`, `tests/python/test_vcr_kmd_dp2walk.py`). Host-only.
