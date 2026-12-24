@@ -14,6 +14,16 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (18:40) - Clean-room ICD (MesaFX): a bordered texture was silently textureless; 0.1.109-border strips the border
+
+Candidate, host-verified only: fork `retro3dfx-0109-border` `b27a0b4` on 0.1.108-int `15a6742`, DLL `95002e67` (archived `~/.retro-fleet/v5-builds/icd0109border/`), retro-agent `84b5b8c9`. Not run under Wine or on silicon.
+
+- `fxddtex.c` `fxIsTexSupported` returns FALSE for `Border > 0` (Mesa 6.2 upstream does the same). `fxDDTexImage2D` then called `_mesa_problem` and returned, so a bordered glTexImage1D/2D or glCopyTexImage2D level kept no texels and no format and its draw lost the texture. The only trace was a stderr "implementation error" line; the dormant `FX_FALLBACK_TEXTURE_BORDER` software path was never reached [V].
+- The fix does what Gallium and later core Mesa do [I, from memory]: re-point a copy of the unpack state at the first interior texel, drop 2x border, re-initialise the level unbordered [V].
+- What is lost: GL_CLAMP+LINEAR samples the edge texel instead of the border texels (already true for unbordered GL_CLAMP here - border colour was never implemented); GL_TEXTURE_BORDER reads 0; a sub-image reaching into the border is GL_INVALID_VALUE [V reading Mesa core].
+- Trap: a bordered 1D level's fields carry `Height2 = -1` from Mesa core [V].
+- Test: `tests/python/test_icd_border_real.py` (16: the real `fxddtex.c` over Mesa core at the fix and at `15a6742`, five upload shapes; 4 mutants caught).
+
 ### 2026-12-24 (17:50) - Our Glide 3 recorder's grGet answered only params[0]: a multi-int query read stack garbage
 
 Clean-room lane, evidence tools (`voodoo-cleanroom/tools/glide3rec_gen.py`, `glide3pal_gen.py`), retro-agent `663477ca`; host only.
