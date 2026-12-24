@@ -14,6 +14,60 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (20:35) - V5 6000 (clean-room lane, `.124`): DOOM 3's NV10 stage-S4 ICD ran its first silicon run to the end (12.0 fps with NV10 off, clean shutdown); then a person took over the box, and the step's put-back would have closed their game
+
+From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/icdnv10s6a/` (README "The 12-23 run").
+
+- **S4's ICD on the card:** DOOM 3's timedemo demo1, 2148 frames in 179.7 s = 12.0 fps with `RETROGL_NV10`
+  unset (the plain 0.1.106 build read 12.1 that afternoon). Context deleted, board closed, `grGlideShutdown`
+  returned. No NV10 arm ran, so the step is INVALID and there is no NV10 number yet.
+- **What a person at an XP box looks like from the host:** the agent's log says `console control event 2`
+  (CTRL_CLOSE_EVENT: somebody closed its console window), and agentwd restarts it about 70 s later. A game
+  started in that gap shows only as a `[FAVAPPLY] launch pass for C:\Games\<Title>` line (the staged
+  launcher's FLEETRES pass). Here the console was closed at 20:23:54, while DOOM 3 was slow to exit, and Quake 2
+  was started from its desktop icon at 20:24:11.
+- **The put-back treated every game on the box as the step's own.** `games_gone.py` waits 300 s for any listed
+  game and then WM_CLOSEs it, so it would have closed the person's Quake 2. Its third try was stopped by hand
+  before that. The end path kept the hold and left the ICD alone, so `system32\retroicd.dll` stays S4's
+  `26623b36` (Quake 2 loads it; NV10 mode 0 for `quake2.exe`) until a waiter sees two idle looks in a row.
+- **Rule:** a put-back closes only what its own step started, by pid. Any other game means the box is in use:
+  keep the hold, change nothing, say so. The next run on that box (a census that deploys a display driver and
+  restarts it) was stopped for the same reason. A busy-box preflight and a pid-only put-back are being built.
+
+### 2026-12-23 (20:10) - V5 6000 (clean-room lane, `.124`, `vcr-kmd` D3D HAL): `D3DFastSetup` 0x11 makes Counter-Strike: Source 5.2 % faster with the same pixels
+
+From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/css_fs/` (README "Results").
+
+- A timedemo (`fsab_d2b`: de_dust2, six bots, 220 frames, 800x600x32) over three clean boots, A (absent), B
+  (0x11), A2 (absent), three timed plays each: medians 4.25, **4.47** and 4.25 fps. Every B run is above every A
+  run, and A2 equals A. Every play drew 4,258,457 triangles in 10,409 DrawPrimitives2 calls.
+- Setup words per triangle 37.55 -> 28.03 (-25.4 %), HAL time per triangle 6.13 -> 5.40 us, FIFO room waits
+  10.7 -> 6.5 ms a frame, status reads per triangle 3.78 -> 3.26. d3dprobe's exactness set (12 checks) gave
+  identical results in both boots.
+- **The HAL is only 22-24 % of that frame.** About 233 of the 300 ms frame is Source and the Direct3D 9
+  runtime's software vertex processing on the Athlon XP (the card has no T&L). It is not broken down yet.
+- This was the second-title check 0x11 waited on (System Shock 2: +1.8 %, 2026-12-08). **Next:** 0x11 as the
+  default when the value is absent (an explicit 0 keeps it off), in the next display-driver build.
+- Trap: `css_td.py` takes its frames 200 s after the launch by default, and a play ends about 120 s after it,
+  so this A/B has no timedemo frames. Pass `--shot-at 80`.
+
+### 2026-12-23 (19:20) - V5 6000 (clean-room lane, `.124`, ICD 0.1.106 PGO+LTO): a profile trained on the box makes the same source 4-9 % faster in three titles, in-sample
+
+From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/icd0106pgo/` (README "Results", `pgosum.txt`).
+
+- B is `0.1.106-pgo124h` (`5599d4d2`): PGO_HOTALL + LTO from a profile trained on `.124`, same source (fork
+  `88d45a2`). It was gated A B A against plain `8b5f1da7` over two clean cfg 5 boots, 16:55-19:20. Result:
+  VALID, PROBLEMS none, box back as found.
+- Confirmed faster (beyond 5.47x A's spread, every B run above every A run): Quake III 16-bit +4.17 % (same
+  frame), TSE +4.15 %, DOOM 3 +9.28 %. Not confirmed: Quake II +1.00 % (4.31x) and Quake III 32-bit +0.43 %
+  (5.25x). RtCW 16-bit was within A's spread (+2.24 %, same frame).
+- Counter-Strike got no verdict, set by one fast warm-up: `cs_warm2` ran 112.3 fps and the first timed run
+  (99.7) was 11.3 % below it. The timed runs (99.7 and 100.6) were level with warm-ups 3 and 4 (98.5 and
+  99.4). The 0.1.106 gate's equally slow `cs_a2` (99.3 and 100.3) had no such warm-up and was judged warm.
+- The result is IN-SAMPLE: B was timed on the same titles, modes and demos it was trained on. TSE was
+  force-killed after WM_CLOSE in 7 of 7 cells (5 of 7 in the 0.1.106 gate). B is not deployed: adopting it
+  needs an out-of-sample check and the user's decision.
+
 ### 2026-12-23 (16:20) - V5 6000 (clean-room lane, `.124`, `vcr-kmd` D3D HAL): a 4,096-slot surface handle table drew Counter-Strike: Source's de_dust2 untextured; the table now grows and the map draws
 
 From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/css_v5/` (README "In game") and `include/vcr_htab.h`.
