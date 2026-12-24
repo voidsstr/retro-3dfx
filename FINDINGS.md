@@ -14,6 +14,24 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-23 (22:40) - V5 6000 (clean-room lane, `vcr-kmd` D3D HAL): a DP2 stream that ends inside an IMM command's alignment pad was walked as if it went on; a 14-byte stream drew 100 triangles from the bytes after it
+
+From `retro-agent` `b445368a` (`vcr-kmd/display/vcrdd_d3d.c` `walk()`, `tests/python/test_vcr_kmd_dp2walk.py`). Host-only.
+
+- `TRIANGLEFAN_IMM` and `LINELIST_IMM` carry their vertices DWORD-aligned, so the walker stepped `p` to the
+  next DWORD and THEN checked the room left. When the stream ended inside that pad, `p` was past `end`, and
+  `NEED(n)` computes `(ULONG)(end - p)`: a negative remainder read as about 4 G, so every later check passed.
+  A 14-byte stream answered `DD_OK` and drew 100 triangles from bytes 16-3279 of whatever followed it.
+- The error path had the same shape. `bad:` logged `p[0]`, and `p` can be `end` there.
+- Fix: the pad is `NEED`ed like any other bytes before `p` moves (`NEED_PAD4`), and `bad:` logs the opcode
+  it was walking. Against the frozen old `walk()`, over 40,000 random streams covering all 34 known opcodes:
+  every whole stream gives the same 1,222,645 traced calls in order. Cut in a pad, the old walk answered
+  `DD_OK` in all 9,230 cases and drew 16,578 triangles from past the end. With the stream at the end of a mapping
+  followed by `PROT_NONE` pages, the new walk never faults and the old one faulted on 3,977 + 3,521 streams.
+- **Rule:** in a bounds check of the form `(ULONG)(end - p) < n`, never move `p` before the check that covers
+  the move. A pointer past `end` turns every later check into a pass.
+- Not seen on silicon: no game is known to send such a stream. It rides with the next `vcrdd.dll` build.
+
 ### 2026-12-23 (20:35) - V5 6000 (clean-room lane, `.124`): DOOM 3's NV10 stage-S4 ICD ran its first silicon run to the end (12.0 fps with NV10 off, clean shutdown); then a person took over the box, and the step's put-back would have closed their game
 
 From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/icdnv10s6a/` (README "The 12-23 run").
@@ -48,6 +66,9 @@ From `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/css_fs/` (README "
   runtime's software vertex processing on the Athlon XP (the card has no T&L). It is not broken down yet.
 - This was the second-title check 0x11 waited on (System Shock 2: +1.8 %, 2026-12-08). **Next:** 0x11 as the
   default when the value is absent (an explicit 0 keeps it off), in the next display-driver build.
+- **Done on the host (22:40):** since `retro-agent` `0b63f390`, an absent `Diag\D3DFastSetup` means
+  `VCR_FS_DEFAULT` = 0x11, and an explicit 0 keeps it off. `vcrmp.sys` changes by one instruction. It is built
+  (`bfc993ae`) but NOT deployed: `.124` still runs `acded001`, where absent still means 0.
 - Trap: `css_td.py` takes its frames 200 s after the launch by default, and a play ends about 120 s after it,
   so this A/B has no timedemo frames. Pass `--shot-at 80`.
 
