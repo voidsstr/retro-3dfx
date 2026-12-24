@@ -14,6 +14,15 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (14:30) - V5 6000 (clean-room lane, host only): Direct3D G49 part B - indexed triangle lists autostripped onto the setup unit, and a continued triangle must hand the setup unit its tied-y vertices in the same slot order as a START
+
+From `retro-agent` `077100ab` + `74720f36` (vcr-kmd, `Diag\D3DFastSetup` bit 3 = 0x08, DEFAULT OFF; `voodoo-cleanroom/vcr-kmd/evidence/g49b_1224/README.md`). Host only: NOT run on the 86Box bed or on silicon. Build archived in `~/.retro-fleet/v5-builds/g49b_1224/` (vcrdd `e6f7cc79`).
+
+- **What it does.** INDEXEDTRIANGLELIST and INDEXEDTRIANGLELIST2 - what UT2003, UT2004 and CS:S draw - are walked for shared edges and sent as setup-unit strips and fans (one BEGIN, then one vertex a triangle) wherever two triangles share an edge, as 3dfx's NT HAL autostripped every list (`D6TRI2I.C`, read for guidance only). A six-triangle indexed strip: 8 vertex commands and 88 payload words against 18 and 198. A repeated index, an out-of-range index, a cull-parity mismatch or the S/W guard (256 in magnitude, part A's) starts a new strip.
+- **Off is part A, register for register.** With bit 3 clear (absent, 0x11 and 18 more words, with and without bit 2) 20,249 traced runs equal part A's tree byte for byte, fault paths included [V]. On, an independent setup-unit model forms the same triangles and culling from fewer commands (20,870 runs, 141,931 continuations) [V].
+- **The review's catch: a y tie.** The setup unit sorts a triangle's three vertices by y and breaks a tie by SLOT position (86Box `voodoo_setup.c`: the higher slot first). A continued triangle reuses two slots, so two equal-y vertices - common on terrain rows and HUD quads - could reach the sort in the opposite order to the three-vertex START the old path sends, and the chip then derives that triangle's start values and gradients from a different (A, B, C). Same pixels in coverage, slightly different interpolants: no exact-match test of triangles alone would see it. The planner now continues only where the y-sorted order equals a START's, and STARTs the rest [V host model on all 13 weak orderings of three y's].
+- **Open on silicon:** whether the VSA-100 breaks ties like 86Box (boot C's y-tie frame on `.124`; the fallback, START every tied triangle, is written in the plan). Part A (bit 2) has the same exposure on its explicit strips and fans and was left unchanged: its own y-tie A/B on the box answers both. No title census has measured how many list triangles share an edge (f), so the gain is unmeasured.
+
 ### 2026-12-24 (12:35) - V5 6000 (clean-room lane, host only): the shadow FIFO re-calibrated on P1's measured arms predicts RtCW P3 +11.4 % (GO by §7.4) but is NOT ROBUST - P1 cannot tell whether mode 3's per-packet cost is the fence or the copy call, and P2's RtCW cell is the cheapest measurement that can
 
 From `retro-agent` `69df58a1` (the review's fixes, on `752cc25c`; on master as `9249b9c4`; `voodoo-cleanroom/vcr-kmd/evidence/perf_1224/shadowsim2/README.md`). Host only: no box, VM or share was touched; the Glide fork was read at `7b4d28e` and is unchanged.
