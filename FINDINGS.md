@@ -14,6 +14,14 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-24 (16:30) - Voodoo 2 (`.243` lane, host only): FX_GLIDE_SWAPINTERVAL works in both Glide 2 builds, so GLQuake can be run with vsync off as the published P166 60.5 fps target was
+
+From `retro-agent` `1821cdda` (`scripts/benchmarks/glquake_win9x_bench.py --env`, plan `voodoo-cleanroom/voodoo2/plans/glq_nosound_1224.sh`). NOT run on `.243` yet.
+
+- 3dfx's 3.02.02 `GLIDE2X.DLL` (`33688d39`) reads `FX_GLIDE_SWAPINTERVAL` at init (0x1000372a) and grBufferSwap (RVA 0x7410) uses it in place of the caller's interval whenever it is >= 0 [V disassembly]. Our cvg Glide 2 (`voodoo2-g3-iter` `e2706dd`, gpci.c / gglide.c) does the same, unchanged from 3dfx's 1999 GPL checkin [V source]. Quake II needs none of it: its bench.cfg's `gl_swapinterval 0` already reaches MiniGL 1.48.
+- GLQuake had no way to get the variable: the runner LAUNCHed the exe directly. It now starts from a Win9x-safe `C:\Q1B\RUN.BAT` (every line checked against COMMAND.COM's limit before connecting, read back, deleted after); without `--env` the launch is byte for byte the old one.
+- The plan measures the variable too: an `n` arm (the kit without it) beside `k` (the kit with it) and `g` (our Glide 2 `cff8df2d` beside the exe), so vsync-off's worth on the box is a number, not an assumption; every arm is checked against [S2]'s setup (P166 without MMX, 64 MB, no Glide registry setting) and the summary names what cannot be matched.
+
 ### 2026-12-24 (15:00) - V5 6000 (clean-room lane, host + Wine + Docker only): ICD 0.1.108-int (0.1.106 + NV10 S5) and lever D, call deferral - a deferring driver must flush its held calls at glFlush, and an evidence folder under a `build/`-ignoring tree loses its build logs
 
 From `retro-agent` `8bfac7bf` (`voodoo-cleanroom/vcr-kmd/evidence/perf_1224/icd0108/README.md`; steps `perf_1224/defer124/`, NOT armed). Forks pushed: `retro3dfx-0108-int` `15a6742` (DLL `2a627af5`), `retro3dfx-0108-defer` `736d51c` (DLL `171734cf`). NOT run on silicon.
