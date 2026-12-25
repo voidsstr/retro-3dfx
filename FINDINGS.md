@@ -14,6 +14,21 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-25 (15:40) - Clean-room ICD lever D (call deferral) measured NO-GO on the V5 6000; the FIFO byte slope is confirmed on silicon
+
+Clean-room lane, `.124`, ICD 0.1.108-defer `171734cf`, one clean cfg 5 boot, 99 cells (13:05-15:17), verdict VALID (`vcr-kmd/evidence/perf_1224/defer124/a/defsum.txt`, retro-agent `f912b5de`).
+
+- **D does not pass.** RtCW x16 +1.13 % against a +1.5 % rule, with 5 of 6 runs above the off median. Quake III x16 -0.54 %, x32 -0.10 %, TSE x32 -0.61 %, Quake II x32 -0.06 %. Every frame was identical. Holding draws in a delay line does not hide the Glide stall the model said it would.
+- **Code layout alone moves a build 2 %.** A7 ran 0.1.105 and the candidate at identical settings: Quake III x16 was -2.13 % and TSE -0.77 %. **A build-to-build difference under about 2 % is not evidence of a lever**, so compare a lever's arms inside one DLL, as the step does with its environment switches.
+- **The byte slope is real.** A8's test knobs cut bytes from every vertex (the pictures are wrong by design):
+  - W depth (12.6 % of the FIFO bytes): RtCW +5.16 %, Quake III +1.89 %.
+  - Constant white colour (12.6 %): RtCW +3.26 %, Quake III +2.08 %.
+  - Both (25.2 %): RtCW +5.84 %, Quake III +3.75 %.
+  
+  That is about 0.15-0.4 % of frame rate for each 1 % of FIFO bytes cut. Vertex bytes, not call overhead, are what bind RtCW and Quake III 16-bit. The next ICD build is C36 (constant colour where the combine allows it), and W-buffer depth waits on the user because it changes the picture.
+- **The dry run's MD5SUMS and the tests:** a step's recorded dry runs are the author's evidence. A new dry run goes in the run's folder, never over them (one commit broke three tests that way, fixed in the next).
+
+
 ### 2026-12-25 (14:10) - V5 6000 shadow FIFO (h5 Glide 094n P2) measured NO-GO on silicon; the Voodoo 2 beats its period P166 targets in GLQuake, Unreal Gold and Quake II
 
 Clean-room lane (`.124`, cfg 5, one boot) and the Voodoo 2 lane (`.243`, Win98 SE, P166); retro-agent `e6e8b793`, `ec1a8620`.
