@@ -14,6 +14,17 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-25 (14:10) - V5 6000 shadow FIFO (h5 Glide 094n P2) measured NO-GO on silicon; the Voodoo 2 beats its period P166 targets in GLQuake, Unreal Gold and Quake II
+
+Clean-room lane (`.124`, cfg 5, one boot) and the Voodoo 2 lane (`.243`, Win98 SE, P166); retro-agent `e6e8b793`, `ec1a8620`.
+
+- **P2 slows the games down.** `FX_GLIDE_SHADOWFIFO=1` against off: RtCW -0.44 % over 5 ABBA pairs (95 % -1.27 to +0.39), Quake III -3.97 %, TSE -4.44 %, Unreal Gold -8.07 %. Quake II frames were identical and there were 0 Glide errors. The trickle logged 643 cycles a copy in RtCW, between the simulator's A and B worlds. The simulator predicted +5.2 % centrally, so it over-predicted. The per-copy call cost is the reason, and it lands in the NO-GO world. **The shadow-FIFO line is closed: P3 is not built and the default stays off.** Evidence: `vcr-kmd/evidence/perf_1224/glide094n_p2/`.
+- **GLQuake demo1, no sound, vsync off:** ours (cff8df2d) 63.7 fps and 3dfx's 3.02.02 kit 64.1, against the period figure of 60.5. With vsync on, the kit runs 54.3. Every earlier GLQuake run on `.243` had vsync on, which costs 9.8 fps, so that is why they read below the period numbers.
+- **Unreal Gold flyby, cycle 2:** with sound off, ours 17.40 and the kit 17.17, against 17.06. With sound on, ours 13.43 and the kit 13.14. Sound costs about 23 % on the P166.
+- **Quake II demo1 is CPU-bound** at about 30 fps at 512x384, 640x480 and 800x600, for ours and the kit alike, with or without 8-bit paletted textures. The period figure is 26.7. Running at 800x600 costs nothing. A Quake II cvar that would push the game line past COMMAND.COM's 127 characters goes through `v2run.py --pin`.
+- **Hold gaps:** `retro-autodeploy` starts a GAMESYNC in any gap between two jobs' holds. A 26 s gap on `.243` was enough, at 12:22:02, to start a full GAMESYNC. That sync was curated (the published verdict file for the box's hash), so it did no harm. Take the next hold before releasing the last.
+
+
 ### 2026-12-24 (18:40) - Clean-room ICD (MesaFX): a bordered texture was silently textureless; 0.1.109-border strips the border
 
 Candidate, host-verified only: fork `retro3dfx-0109-border` `b27a0b4` on 0.1.108-int `15a6742`, DLL `95002e67` (archived `~/.retro-fleet/v5-builds/icd0109border/`), retro-agent `84b5b8c9`. Not run under Wine or on silicon.
