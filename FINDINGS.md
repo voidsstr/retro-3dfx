@@ -14,6 +14,16 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-25 (16:10) - Clean-room ICD C36 built: a constant colour drops PARGB from the two-unit world with no added validation (host only, not on silicon)
+
+Clean-room lane, ICD 0.1.110-c36, fork `retro3dfx-0110-c36` `dd2420c` on 0.1.109-border `b27a0b4`, DLL `94245806` (`~/.retro-fleet/v5-builds/icd0110c36/`), switch `RETROGL_C36=1`, default off. Proven on the host only (retro-agent `tests/python/test_icd_c36_real.py`, 341 tests); no `.124` step written yet.
+
+- **The constant must be the PER-TMU register on Napalm.** The colour combine's constant is shared with GL_BLEND's env colour and the combine extension; C36 puts the colour in the TMU that read ITRGB/ITALPHA (TMU_CCOLOR/TMU_CALPHA + `grConstantColorValueExt`), so it cannot collide. The classic path has only the one register and writes it at every two-unit setup.
+- **Only change the colour mode inside a setup that is already pending** (a bind, the one-unit <-> two-unit change). Every draw of Quake III's mixed stream has one, so the Quake III-shaped host streams add 0 validations; the only extra state work is a register rewrite for another colour and a setup redo for a draw that is not one colour, both counted (`c36_revalued`, `c36_forced`).
+- **A colour sum must be excluded.** `fxMultipass_ColorSum`'s second pass draws the secondary colour through PARGB with the combine unchanged; served, it would draw the constant. Found in review of the first build, fixed before the test.
+- **A stale texture unit is not a difference.** An untextured draw after a served one keeps TMU1 reading the constant; nothing reads TMU1 there, so the host check compares only the units the colour/alpha combine actually reads.
+- **Cost on the host:** 10 more combine calls over 24 setups on Napalm (the state shadow drops fewer), one constant write while the colour stays. Expected gain on `.124` at most the white arm's RtCW +3.26 % / Quake III +2.08 % [model, untested].
+
 ### 2026-12-25 (15:40) - Clean-room ICD lever D (call deferral) measured NO-GO on the V5 6000; the FIFO byte slope is confirmed on silicon
 
 Clean-room lane, `.124`, ICD 0.1.108-defer `171734cf`, one clean cfg 5 boot, 99 cells (13:05-15:17), verdict VALID (`vcr-kmd/evidence/perf_1224/defer124/a/defsum.txt`, retro-agent `f912b5de`).
