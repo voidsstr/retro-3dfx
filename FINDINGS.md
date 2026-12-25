@@ -14,6 +14,20 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-25 (18:40) - DOOM 3's NV10 back end (clean-room ICD 0.1.108-int) runs on the V5 6000: VALID, 8.4-8.6 fps, the specular pass is 36 %
+
+Clean-room lane, `.124`, cfg 5, 640x480x32, timedemo demo1. Three runs an arm, every arm within 0.5 % (`vcr-kmd/evidence/perf_1225/icd0108s6/cmp_s6.txt`, retro-agent `21e16a9d`).
+
+- **ARB 12.1 fps.** Arm B (switch on, ARB) equals arm A exactly: the opt-in costs the ARB path nothing.
+- **NV10 flat 8.6 fps (-28.6 %), ratio 8.4 fps (-30.3 %).** The design had estimated 9.2-10.2 fps. There were 4.34 M draws under combiners, 0 unknown, 0 soft, and every close was clean.
+- **Ratio without specular (`r_skipSpecular 1`): 11.5 fps.** The specular pass (P4) costs 36 % of the NV10 frame, so it is where to optimise. Without it, NV10 runs within 5 % of ARB.
+- **The pictures need a person** (`sheets/`):
+  - NV10 draws the specular highlights the ARB path lacks; frame 1500's ceiling lamp now matches llvmpipe's ARB2 reference.
+  - Flat's highlight on frame 900's pillar looks brighter than the reference.
+  - The right half of frame 1500 is dark in every arm, ARB included, while the reference has it lit. That is the ARB path's (or timing), not NV10's.
+- The S6a step of 12-23 went INVALID because a person took the box over. This run had the box to itself.
+
+
 ### 2026-12-25 (16:10) - Clean-room ICD C36 built: a constant colour drops PARGB from the two-unit world with no added validation (host only, not on silicon)
 
 Clean-room lane, ICD 0.1.110-c36, fork `retro3dfx-0110-c36` `dd2420c` on 0.1.109-border `b27a0b4`, DLL `94245806` (`~/.retro-fleet/v5-builds/icd0110c36/`), switch `RETROGL_C36=1`, default off. Proven on the host only (retro-agent `tests/python/test_icd_c36_real.py`, 341 tests); no `.124` step written yet.
