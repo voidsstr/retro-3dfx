@@ -14,6 +14,21 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-25 (20:04) - DOOM 3's NV10 path rebuilt its classifier key on every draw: a program memo (ICD 0.1.111-nv10memo, built, NOT run on silicon)
+
+Clean-room lane, our MesaFX ICD. S6's profile of the ratio mode (`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1225/icd0108s6/prof_d.txt`) spends **2.97 %** of its samples in `fxnvClassify` + `fxnvm_mark_read`.
+
+- **The cause.** DOOM 3 sets the combiner program before every pass, so the classifier's serial moves on every draw and its serial+mask fast path never answers. Each S6 run did 4.33 M lookups for 4 misses. Every lookup walked the liveness, built a 36-word key and hashed it: about 1.8 us a classify on the P3.
+- **The lever.** 16 memos of (program without constants or serial, mask), each naming a cache slot and that slot's generation. Every write of an entry bumps its generation in both modes, so a memo answers only while its entry still holds the key: exact by construction. It is behind `RETROGL_NV10MEMO=1`, default off.
+  - Fork `retro3dfx-0111-nv10memo` `8d2970f`; DLL `3dd4688d`.
+  - Host: 145.5 ns a classify off, about 20 ns on. The model gives +2 to +3 % fps [untested].
+  - `tests/python/test_icd_nvmemo_real.py`: the fork's header against its base and 7 mutants.
+- **The specular pass itself (~31 ms a frame) is not specular code.** It is the generic vertex, clip and emit path running on +46 % vertices and indices.
+  - Guard-band clipping (~5.4 % of the profile) is the next candidate, but it changes the edge pixels.
+  - The LFB read-back is DOOM 3's own `_currentRender`, and ARB pays it too.
+- **The `.124` step is written, dry-run and UNARMED:** `retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1225/nv10memo/` (O/M ABBA x2, pictures o/m/o2, about 1 h 35 min). PASS needs at least +1.5 % with every M run above O's median and 0 px; NO-GO is under +1 %.
+- **Gotcha for any counter-equality check on DOOM 3:** S6's three identical-mode runs differ by a few hundred draws (spec 800,996 / 801,380 / 800,996), because demo timing moves draws. Compare counters within a range, never for equality.
+
 ### 2026-12-25 (19:58) - G49's census on silicon: Counter-Strike: Source is 94.7 % indexed lists, and strips/fans/autostrip would send 45.9 % fewer vertices
 
 Clean-room lane, `.124`, vcr-kmd D3D HAL, `vcrdd.dll` f0ab04f8. The census runs the strip/fan planner in shadow and is log-only (`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/css_fs/census/`).
