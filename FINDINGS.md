@@ -14,6 +14,15 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-25 (19:58) - G49's census on silicon: Counter-Strike: Source is 94.7 % indexed lists, and strips/fans/autostrip would send 45.9 % fewer vertices
+
+Clean-room lane, `.124`, vcr-kmd D3D HAL, `vcrdd.dll` f0ab04f8. The census runs the strip/fan planner in shadow and is log-only (`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1223/css_fs/census/`).
+
+- **CS:S's timedemo** (de_dust2, six bots, 220 frames) has 4,032,756 INDEXEDTRIANGLELIST2 triangles and 225,701 TRIANGLEFAN_IMM triangles. Part B would continue 70.7 % of the list triangles. Vertices go from 12,775,371 to 6,915,787, an upper bound: no S/W guard, and the census predates part B's y-tie rule. Nothing was refused.
+- **The census costs nothing measurable.** The timed plays ran 4.22 and 4.27 against the A/B chain's arm A at 4.25, with identical triangles and setup words. d3dprobe's default set passed 42/42.
+- **A lost scratchpad build tree can be proven back.** f1b3673f + `git apply --3way` of 8f116c66 rebuilds the deployed pair (52818d76 / acded001). `cmp` finds only the PE time stamp and checksum bytes different. mingw's output is otherwise deterministic, so "is this the deployed source?" is a `cmp -l`, not a guess.
+- **census_run.py's d3dprobe step needs `make out/d3dprobe.exe` in the worktree it runs from.** Its absence failed the step after the plays (rc 1); it was rerun alone.
+
 ### 2026-12-25 (19:45) - Clean-room ICD C36 (constant colour on two-unit draws) is NO-GO on the V5 6000: the bytes it cuts do not bind the frame
 
 Clean-room lane, `.124`, ICD 0.1.110-c36 `94245806`, `RETROGL_C36=0/1` on one DLL. 54 pieces, VALID (`vcr-kmd/evidence/perf_1225/c36/`).
