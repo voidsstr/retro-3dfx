@@ -14,6 +14,15 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-25 (22:20) - Clean-room NV10 program memo: DOOM 3 +3.24 % on the V5 6000, and DOOM 3's frame 1500 is not deterministic on our stack
+
+Clean-room lane, `.124`, ICD 0.1.111-nv10memo `3dd4688d`, `RETROGL_NV10MEMO=0/1` on one DLL (`vcr-kmd/evidence/perf_1225/nv10memo/`).
+
+- **Speed.** DOOM 3 ratio mode went from 8.457 to 8.731 fps (+3.24 %). Each arm had four runs, with spreads of 0.16 % and 0.08 %. The memo answered 99.9999 % of 4.33 M classifier lookups, and `fxnvClassify` fell from 2.28 % to 1.0 % of samples.
+- **Pictures.** Frames 1800 and 2100 are identical in all three captures. Frames 300, 900 and 1500 differ by 41k-124k px **between two memo-OFF runs**. At frame 1500 the right half (a wall and a zombie) is lit in one off run and dark in the other. That is the dark half S6 showed against llvmpipe, and it is intermittent rather than a fixed defect.
+- **So a DOOM 3 picture rule cannot judge any lever** until that intermittent light is explained, whether it is our ICD or Glide, or the game's own time-driven light. The memo stays default off until then.
+
+
 ### 2026-12-25 (20:04) - DOOM 3's NV10 path rebuilt its classifier key on every draw: a program memo (ICD 0.1.111-nv10memo, built, NOT run on silicon)
 
 Clean-room lane, our MesaFX ICD. S6's profile of the ratio mode (`retro-agent/voodoo-cleanroom/vcr-kmd/evidence/perf_1225/icd0108s6/prof_d.txt`) spends **2.97 %** of its samples in `fxnvClassify` + `fxnvm_mark_read`.
