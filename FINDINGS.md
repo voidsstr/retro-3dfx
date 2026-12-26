@@ -14,6 +14,15 @@ it until a Voodoo card goes back in.
 
 ---
 
+### 2026-12-25 (19:45) - Clean-room ICD C36 (constant colour on two-unit draws) is NO-GO on the V5 6000: the bytes it cuts do not bind the frame
+
+Clean-room lane, `.124`, ICD 0.1.110-c36 `94245806`, `RETROGL_C36=0/1` on one DLL. 54 pieces, VALID (`vcr-kmd/evidence/perf_1225/c36/`).
+
+- **No gain.** RtCW x16 -0.11 %, Quake III x16 +0.08 %, x32 +0.25 %, frames identical. TSE and Quake II never engage C36.
+- **C36 did fire.** 22,260 of RtCW's 60,065 pipeline runs and 38,889 of Quake III's 125,842 drew with the constant, and it added 0 validations. So dropping PARGB from the two-unit lightmapped world is free and buys nothing.
+- **A8's white knob gained 2-3 % for another reason.** It forced every draw white, which covers the one-unit, multi-colour and blended draws C36 cannot serve, and changes fill through the white texture as well. The byte model's per-byte slope is therefore not uniform across draw types. **Before building another byte lever, measure which draws a knob's gain comes from.**
+
+
 ### 2026-12-25 (18:40) - DOOM 3's NV10 back end (clean-room ICD 0.1.108-int) runs on the V5 6000: VALID, 8.4-8.6 fps, the specular pass is 36 %
 
 Clean-room lane, `.124`, cfg 5, 640x480x32, timedemo demo1. Three runs an arm, every arm within 0.5 % (`vcr-kmd/evidence/perf_1225/icd0108s6/cmp_s6.txt`, retro-agent `21e16a9d`).
